@@ -491,7 +491,14 @@
         (s.precio_puerta ? ' a ' + pesos(s.precio_puerta) : '') + '.</p>');
     }
     if (datos.politica) partes.push('<p>' + esc(datos.politica) + '</p>');
+    if (datos.consultas) partes.push(consultasHTML(''));
     return partes.length ? '<section class="info">' + partes.join('') + '</section>' : '';
+  }
+
+  function consultasHTML(clase) {
+    if (!datos || !datos.consultas) return '';
+    return '<p' + (clase ? ' class="' + clase + '"' : '') + '>Ante cualquier duda o consulta, comunicate al <strong style="white-space: nowrap">' +
+      esc(datos.consultas) + '</strong>.</p>';
   }
 
   function nombreLink(url) {
@@ -672,6 +679,7 @@
         : '<p>Estamos verificando la transferencia. Tus entradas ya tienen su QR y te las mandamos por mail. Quedan habilitadas cuando se confirme el pago, y te avisamos.</p>') +
       listaEntradas(r.entradas) +
       '<p class="ayuda" style="margin-top:14px">Si no ves el mail, revisá la carpeta de spam o promociones.</p>' +
+      consultasHTML('ayuda') +
       '</div></div>';
     enfocar();
   }
@@ -694,6 +702,7 @@
         } else if (r.estado === 'reservada') {
           app.innerHTML = '<div class="contenedor"><div class="aviso"><h2>Todavía sin confirmación</h2>' +
             '<p>Mercado Pago no nos confirmó el pago todavía. Si ya pagaste, te llegan las entradas por mail en unos minutos.</p>' +
+            consultasHTML('ayuda') +
             '<a class="boton secundario" href="?orden=' + encodeURIComponent(id) + '">Volver a consultar</a></div></div>';
         } else {
           app.innerHTML = '<div class="contenedor"><div class="aviso"><h2>El pago no se completó</h2>' +
@@ -755,7 +764,7 @@
     venta: 'abierta', quedan: null, maxCompra: 10,
     transferencia: { alias: 'pr.estacionar', titular: 'Agustín Oscar Crespi', cvu: '' },
     contacto: { texto: '@prohibidoestacionarok', url: 'https://www.instagram.com/prohibidoestacionarok/' }, politica: 'Las entradas no tienen devolución, salvo que el show se suspenda.',
-    banda: 'Prohibido Estacionar', ok: true
+    consultas: '223-6681448', banda: 'Prohibido Estacionar', ok: true
   };
   function esperar(ms, valor) { return new Promise(function (ok) { setTimeout(function () { ok(valor); }, ms); }); }
   function demoApi(p) {
