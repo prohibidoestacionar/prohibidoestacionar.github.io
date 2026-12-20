@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entradas · Prohibido Estacionar</title>
+<meta name="description" content="Venta oficial de entradas de Prohibido Estacionar.">
+<meta name="theme-color" content="#141414">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  /*
+   * Dirección: lenguaje de señal de tránsito.
+   * Rojo de la señal de prohibido estacionar, negro de la E, papel de boleta impresa
+   * y el amarillo del cordón como único acento.
+   * Barlow está inspirada en la señalética vial: la condensada va en títulos, la normal en texto.
+   */
+  :root {
+    --rojo: #C8102E;
+    --rojo-oscuro: #A00D24;
+    --negro: #141414;
+    --papel: #F3EFE6;
+    --blanco: #FFFFFF;
+    --amarillo: #F2B705;
+    --gris: #4A4742;
+    --linea: #141414;
+    --radio: 6px;
+    --cond: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+    --texto: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--papel);
+    color: var(--negro);
+    font: 400 17px/1.5 var(--texto);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  img { max-width: 100%; display: block; }
+  a { color: var(--rojo); font-weight: 600; text-underline-offset: 3px; }
+  a:hover { color: var(--rojo-oscuro); }
+  :focus-visible { outline: 3px solid var(--negro); outline-offset: 2px; box-shadow: 0 0 0 6px var(--amarillo); }
+  .sr-only {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* Barra superior */
+  .barra { background: var(--negro); color: var(--blanco); }
+  .barra-in { max-width: 560px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+  .marca { display: inline-flex; align-items: center; gap: 10px; color: var(--blanco); text-decoration: none; min-height: 44px; }
+  .marca:hover { color: var(--blanco); }
+  .marca span { font: 800 22px/1 var(--cond); letter-spacing: .01em; }
+  .demo { background: var(--amarillo); color: var(--negro); font-weight: 600; font-size: 15px; }
+  .demo p { max-width: 560px; margin: 0 auto; padding: 10px 16px; }
+
+  main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 24px 16px 40px; }
+
+  /* Show */
+  .show { display: grid; grid-template-columns: auto 1fr; gap: 16px 18px; align-items: center; }
+  .placa {
+    background: var(--blanco);
+    border: 4px solid var(--negro);
+    border-radius: 10px;
+    padding: 10px 12px 8px;
+    text-align: center;
+    min-width: 112px;
+    box-shadow: 0 0 0 3px var(--blanco), 0 0 0 6px var(--negro);
+    margin: 3px;
+  }
+  .placa p { margin: 0; font-family: var(--cond); line-height: .95; }
+  .placa-dia { font-weight: 600; font-size: 20px; text-transform: uppercase; }
+  .placa-num { font-weight: 800; font-size: 56px; }
+  .placa-mes { font-weight: 800; font-size: 22px; text-transform: uppercase; color: var(--rojo); }
+  .show-texto h1 { font: 800 34px/1 var(--cond); margin: 0 0 6px; }
+  .show-texto p { margin: 0; }
+  .bandas { font-weight: 600; }
+  .lugar { color: var(--gris); }
+  .show-extra { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  .link-mapa { display: inline-flex; align-items: center; min-height: 44px; }
+  .flyer { grid-column: 1 / -1; border: 3px solid var(--negro); border-radius: var(--radio); }
+
+  /* Cordón amarillo: separa la info del show de la compra */
+  .cordon { height: 12px; background: var(--amarillo); border-top: 3px solid var(--negro); border-bottom: 3px solid var(--negro); margin: 26px -16px; }
+
+  /* Boleta de compra */
+  .boleta {
+    background: var(--blanco);
+    border: 3px solid var(--negro);
+    border-radius: var(--radio);
+    position: relative;
+  }
+  .boleta-cabeza {
+    background: var(--rojo);
+    color: var(--blanco);
+    padding: 12px 16px;
+    border-bottom: 3px dashed var(--negro);
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  }
+  .boleta-cabeza h2 { margin: 0; font: 800 26px/1.05 var(--cond); }
+  .boleta-cabeza p { margin: 0; font-weight: 700; white-space: nowrap; }
+  .boleta-cuerpo { padding: 4px 16px 18px; }
+
+  fieldset { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+  legend { font: 800 20px/1.2 var(--cond); padding: 0; margin-bottom: 10px; }
+  .ayuda { font-size: 15px; color: var(--gris); margin: 6px 0 0; }
+
+  .contador { display: inline-flex; align-items: stretch; border: 3px solid var(--negro); border-radius: var(--radio); }
+  .contador button {
+    width: 56px; min-height: 52px; border: 0; background: var(--papel); color: var(--negro);
+    font: 800 28px/1 var(--cond); cursor: pointer;
+  }
+  .contador button:disabled { color: #8A867E; cursor: not-allowed; }
+  .contador button:not(:disabled):hover { background: var(--amarillo); }
+  .contador output { min-width: 64px; display: grid; place-items: center; font: 800 32px/1 var(--cond); border-left: 3px solid var(--negro); border-right: 3px solid var(--negro); }
+
+  .opciones { display: grid; gap: 10px; }
+  .opcion { display: block; cursor: pointer; }
+  .opcion input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .opcion-cuerpo {
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 12px;
+    border: 3px solid var(--negro); border-radius: var(--radio); padding: 12px 14px 12px 46px;
+    position: relative; background: var(--blanco);
+  }
+  .opcion-cuerpo::before {
+    content: ""; position: absolute; left: 14px; top: 15px; width: 18px; height: 18px;
+    border: 3px solid var(--negro); border-radius: 50%; background: var(--blanco);
+  }
+  .opcion input:checked + .opcion-cuerpo { background: #FFF6D6; }
+  .opcion input:checked + .opcion-cuerpo::before { background: var(--rojo); box-shadow: inset 0 0 0 3px var(--blanco); }
+  .opcion input:focus-visible + .opcion-cuerpo { outline: 3px solid var(--negro); outline-offset: 2px; box-shadow: 0 0 0 6px var(--amarillo); }
+  .opcion-titulo { font: 800 22px/1.1 var(--cond); }
+  .opcion-precio { font: 800 22px/1.1 var(--cond); text-align: right; white-space: nowrap; }
+  .opcion-detalle { grid-column: 1 / -1; font-size: 15px; color: var(--gris); }
+
+  label.campo { display: block; font-weight: 600; margin: 12px 0 4px; }
+  input[type="text"], input[type="email"] {
+    width: 100%; min-height: 48px; padding: 10px 12px;
+    border: 2px solid var(--negro); border-radius: var(--radio); background: var(--blanco);
+    font: inherit; color: var(--negro);
+  }
+  input[aria-invalid="true"] { border-color: var(--rojo); border-width: 3px; }
+
+  .alias-caja { background: var(--papel); border: 2px dashed var(--negro); border-radius: var(--radio); padding: 12px 14px; }
+  .alias-caja p { margin: 0; }
+  .alias { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0; }
+  .alias strong { font: 800 30px/1.1 var(--cond); word-break: break-all; }
+  .boton-chico {
+    min-height: 44px; padding: 8px 14px; border: 2px solid var(--negro); border-radius: var(--radio);
+    background: var(--blanco); color: var(--negro); font: 700 15px var(--texto); cursor: pointer;
+  }
+  .boton-chico:hover { background: var(--amarillo); }
+  .titular { font-size: 15px; color: var(--gris); }
+
+  .archivo-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .archivo {
+    display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px;
+    min-height: 52px; padding: 10px 14px; border: 3px solid var(--negro); border-radius: var(--radio);
+    background: var(--blanco); font: 800 20px var(--cond); cursor: pointer; text-align: center;
+  }
+  .archivo:hover { background: var(--amarillo); }
+  .archivo-input:focus-visible + .archivo { outline: 3px solid var(--negro); outline-offset: 2px; box-shadow: 0 0 0 6px var(--amarillo); }
+  .archivo.cargado { background: #FFF6D6; }
+
+  .total { display: flex; justify-content: space-between; align-items: baseline; border-top: 3px solid var(--negro); margin-top: 22px; padding-top: 12px; }
+  .total span { font: 800 22px var(--cond); }
+  .total strong { font: 800 36px/1 var(--cond); }
+
+  .error { background: var(--rojo); color: var(--blanco); font-weight: 600; border-radius: var(--radio); padding: 10px 12px; margin: 14px 0 0; }
+
+  .boton {
+    display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px;
+    min-height: 56px; margin-top: 16px; padding: 12px 16px;
+    border: 3px solid var(--negro); border-radius: var(--radio);
+    background: var(--rojo); color: var(--blanco); font: 800 24px/1.1 var(--cond);
+    cursor: pointer; text-decoration: none; text-align: center;
+  }
+  .boton:hover { background: var(--rojo-oscuro); color: var(--blanco); }
+  .boton:disabled { cursor: progress; background: var(--rojo-oscuro); }
+  .boton.secundario { background: var(--blanco); color: var(--negro); }
+  .boton.secundario:hover { background: var(--amarillo); color: var(--negro); }
+
+  .info { margin-top: 22px; font-size: 15px; }
+  .info p { margin: 0 0 8px; }
+
+  /* Estados */
+  .estado { text-align: center; padding: 40px 8px; }
+  .estado h1, .estado h2 { font: 800 30px/1.1 var(--cond); margin: 0 0 8px; }
+  .estado p { margin: 0 auto 10px; max-width: 40ch; }
+  .rueda { width: 40px; height: 40px; margin: 0 auto 14px; border: 5px solid var(--negro); border-right-color: var(--rojo); border-radius: 50%; animation: girar 0.9s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .rueda { animation-duration: 3s; } }
+  .aviso { background: var(--blanco); border: 3px solid var(--negro); border-radius: var(--radio); padding: 16px; }
+  .aviso h2 { font: 800 28px/1.1 var(--cond); margin: 0 0 8px; }
+  .aviso p { margin: 0 0 10px; }
+
+  .lista-entradas { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+  .lista-entradas a {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px;
+    padding: 10px 14px; border: 3px solid var(--negro); border-radius: var(--radio);
+    background: var(--blanco); color: var(--negro); text-decoration: none;
+  }
+  .lista-entradas a:hover { background: #FFF6D6; color: var(--negro); }
+  .lista-entradas b { font: 800 22px var(--cond); }
+
+  .chip { display: inline-block; font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--negro); white-space: nowrap; color: var(--negro); }
+  .chip.valida { background: var(--amarillo); }
+  .chip.pendiente { background: var(--blanco); border-style: dashed; }
+  .chip.anulada { background: var(--rojo); color: var(--blanco); }
+  .chip.usada { background: #D9D4C8; }
+
+  /* Entrada individual */
+  .entrada { background: var(--blanco); border: 3px solid var(--negro); border-radius: var(--radio); overflow: hidden; }
+  .entrada-cabeza { background: var(--rojo); color: var(--blanco); padding: 14px 16px; border-bottom: 3px dashed var(--negro); display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .entrada-cabeza p { margin: 0; }
+  .entrada-tipo { font: 600 18px/1 var(--cond); text-transform: uppercase; }
+  .entrada-num { font: 800 48px/1 var(--cond); }
+  .entrada-qr { padding: 18px; display: grid; place-items: center; }
+  .entrada-qr svg { width: min(78vw, 300px); height: auto; }
+  .entrada-datos { padding: 0 16px 18px; }
+  .entrada-datos p { margin: 0 0 4px; }
+  .entrada-nombre { font: 800 24px/1.1 var(--cond); }
+  .codigo { font-weight: 700; letter-spacing: .06em; word-break: break-all; }
+
+  .pie { background: var(--negro); color: var(--blanco); font-size: 14px; }
+  .pie p { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .pie a { color: var(--amarillo); }
+
+  @media (max-width: 380px) {
+    .show { grid-template-columns: 1fr; }
+    .placa { justify-self: start; }
+    .opcion-cuerpo { grid-template-columns: 1fr; }
+    .opcion-precio { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<header class="barra">
+  <div class="barra-in">
+    <a class="marca" href="./"><img src="logo.svg" alt="" width="40" height="40"><span id="marca-nombre">Prohibido Estacionar</span></a>
+  </div>
+</header>
+<div class="demo" id="demo" hidden><p>Modo demo: esta página todavía no está conectada al sistema de ventas. Falta completar API_URL en config.js.</p></div>
+<main id="app" tabindex="-1"></main>
+<footer class="pie"><p id="pie">Venta oficial de entradas de Prohibido Estacionar.</p></footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var API = String((window.PE_CONFIG && window.PE_CONFIG.API_URL) || '').trim();
+  var DEMO = !API;
+  var app = document.getElementById('app');
+  var params = new URLSearchParams(location.search);
+  var dinero = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
+  var DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  var DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var ESTADOS = {
+    valida: ['valida', 'Válida'],
+    pendiente: ['pendiente', 'Pago en verificación'],
+    anulada: ['anulada', 'Anulada'],
+    usada: ['usada', 'Ya usada']
+  };
+
+  if (DEMO) document.getElementById('demo').hidden = false;
+
+  /* ---------- utilidades ---------- */
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pesos(n) { return '$' + dinero.format(Number(n) || 0); }
+  function partesFecha(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return { dia: DIAS[d.getUTCDay()], diaCorto: DIAS_CORTOS[d.getUTCDay()], num: +m[3], mes: MESES[+m[2] - 1] };
+  }
+  function fechaLarga(iso) {
+    var p = partesFecha(iso);
+    return p ? p.dia + ' ' + p.num + ' de ' + p.mes : '';
+  }
+  function horaTxt(h) {
+    var m = String(h || '').match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return '';
+    return m[2] === '00' ? (+m[1]) + ' h' : (+m[1]) + ':' + m[2] + ' h';
+  }
+  function cierreTxt(txt) {
+    var m = String(txt || '').match(/^(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})/);
+    return m ? fechaLarga(m[1]).toLowerCase() + ' a las ' + horaTxt(m[2]) : '';
+  }
+  function num3(n) { return ('00' + n).slice(-3); }
+  function urlEntrada(token) {
+    return location.origin + location.pathname.replace(/index\.html$/, '') + '?t=' + encodeURIComponent(token);
+  }
+  function enfocar() { app.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+
+  function api(params) {
+    if (DEMO) return demoApi(params);
+    var qs = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
+    return fetch(API + '?' + qs).then(leerRespuesta);
+  }
+  function enviar(cuerpo) {
+    if (DEMO) return demoEnviar(cuerpo);
+    // text/plain evita el preflight de CORS que Apps Script no responde.
+    return fetch(API, { method: 'POST', body: JSON.stringify(cuerpo) }).then(leerRespuesta);
+  }
+  function leerRespuesta(r) {
+    if (!r.ok) throw new Error('No pudimos conectarnos con el sistema de ventas.');
+    return r.json().then(function (j) {
+      if (!j.ok) throw new Error(j.error || 'Algo salió mal.');
+      return j;
+    });
+  }
+
+  function vistaCargando(texto) {
+    app.innerHTML = '<div class="estado" role="status"><div class="rueda" aria-hidden="true"></div><p>' + esc(texto) + '</p></div>';
+  }
+  function vistaError(mensaje, reintentar) {
+    app.innerHTML = '<div class="estado" role="alert"><h1>No cargó</h1><p>' + esc(mensaje) + '</p>' +
+      '<button class="boton secundario" type="button" id="reintentar">Probar de nuevo</button></div>';
+    document.getElementById('reintentar').addEventListener('click', reintentar);
+  }
+
+  function chip(estado) {
+    var e = ESTADOS[estado] || ['pendiente', estado];
+    return '<span class="chip ' + e[0] + '">' + esc(e[1]) + '</span>';
+  }
+  function listaEntradas(entradas) {
+    return '<ul class="lista-entradas">' + entradas.map(function (e) {
+      return '<li><a href="?t=' + encodeURIComponent(e.token) + '"><b>Entrada N° ' + num3(e.numero) + '</b>' + chip(e.estado) + '</a></li>';
+    }).join('') + '</ul>';
+  }
+
+  /* ---------- vista: show y compra ---------- */
+  var datos = null;
+  var estadoForm = { cantidad: 1, medio: 'transferencia', archivo: null };
+
+  function cargarShow() {
+    vistaCargando('Cargando el show');
+    api({ action: 'show' }).then(function (r) {
+      datos = r;
+      if (!r.show) {
+        app.innerHTML = '<div class="estado"><h1>No hay shows a la venta</h1><p>Cuando abramos la próxima fecha, la vas a encontrar acá.</p></div>';
+        return;
+      }
+      if (r.banda) document.getElementById('marca-nombre').textContent = r.banda;
+      pintarShow();
+    }).catch(function (err) {
+      vistaError(err.message === 'Failed to fetch' ? 'Revisá tu conexión a internet.' : err.message, cargarShow);
+    });
+  }
+
+  function pintarShow() {
+    var s = datos.show;
+    var f = partesFecha(s.fecha) || { diaCorto: '', num: '', mes: '' };
+    document.title = 'Entradas · ' + s.titulo;
+    var lugar = esc(s.lugar) + (s.direccion ? ', ' + esc(s.direccion) : '');
+    var html =
+      '<section class="show" aria-labelledby="t-show">' +
+        '<div class="placa" aria-hidden="true"><p class="placa-dia">' + esc(f.diaCorto) + '</p><p class="placa-num">' + esc(f.num) + '</p><p class="placa-mes">' + esc(String(f.mes).slice(0, 3)) + '</p></div>' +
+        '<div class="show-texto">' +
+          '<h1 id="t-show">' + esc(s.titulo) + '</h1>' +
+          (s.bandas ? '<p class="bandas">' + esc(s.bandas) + '</p>' : '') +
+          '<p class="lugar">' + esc(fechaLarga(s.fecha)) + (s.hora ? ' · ' + esc(horaTxt(s.hora)) : '') + '<br>' + lugar + '</p>' +
+        '</div>' +
+        (s.mapa_url || s.notas ? '<div class="show-extra">' +
+          (s.mapa_url ? '<a class="link-mapa" href="' + esc(s.mapa_url) + '" target="_blank" rel="noopener">Cómo llegar a ' + esc(s.lugar) + '</a>' : '') +
+          (s.notas ? '<p>' + esc(s.notas) + '</p>' : '') + '</div>' : '') +
+        (s.flyer_url ? '<img class="flyer" src="' + esc(s.flyer_url) + '" alt="Flyer del show ' + esc(s.titulo) + '">' : '') +
+      '</section>' +
+      '<div class="cordon" aria-hidden="true"></div>';
+
+    if (datos.venta === 'abierta') html += formularioHTML();
+    else html += '<div class="aviso"><h2>' + (datos.venta === 'agotada' ? 'Entradas anticipadas agotadas' : 'La venta online cerró') + '</h2>' +
+      '<p>' + (s.precio_puerta ? 'Quedan entradas en la puerta a ' + pesos(s.precio_puerta) + '.' : 'Consultá en la puerta el día del show.') + '</p></div>';
+
+    html += infoHTML();
+    app.innerHTML = html;
+    if (datos.venta === 'abierta') conectarFormulario();
+  }
+
+  function formularioHTML() {
+    var s = datos.show;
+    var t = datos.transferencia || {};
+    var cargo = s.precio_mp - s.precio_transferencia;
+    return '<section class="boleta" aria-labelledby="t-compra">' +
+      '<div class="boleta-cabeza"><h2 id="t-compra">Entradas anticipadas</h2>' +
+        (datos.quedan ? '<p>Quedan ' + datos.quedan + '</p>' : '') + '</div>' +
+      '<form class="boleta-cuerpo" id="form" novalidate>' +
+        '<fieldset><legend>Cuántas entradas</legend>' +
+          '<div class="contador"><button type="button" id="menos" aria-label="Una entrada menos">−</button>' +
+          '<output id="cantidad" aria-live="polite">1</output>' +
+          '<button type="button" id="mas" aria-label="Una entrada más">+</button></div>' +
+          '<p class="ayuda">Hasta ' + datos.maxCompra + ' por compra. Te llega un QR por entrada.</p>' +
+        '</fieldset>' +
+        '<fieldset><legend>Cómo pagás</legend><div class="opciones">' +
+          '<label class="opcion"><input type="radio" name="medio" value="transferencia" checked>' +
+            '<span class="opcion-cuerpo"><span class="opcion-titulo">Transferencia</span><span class="opcion-precio">' + pesos(s.precio_transferencia) + ' c/u</span>' +
+            '<span class="opcion-detalle">Al alias de la banda. Después subís el comprobante acá.</span></span></label>' +
+          '<label class="opcion"><input type="radio" name="medio" value="mp">' +
+            '<span class="opcion-cuerpo"><span class="opcion-titulo">Mercado Pago</span><span class="opcion-precio">' + pesos(s.precio_mp) + ' c/u</span>' +
+            '<span class="opcion-detalle">Tarjeta o dinero en cuenta, se confirma al instante.' + (cargo > 0 ? ' Incluye ' + pesos(cargo) + ' de cargo por servicio.' : '') + '</span></span></label>' +
+        '</div></fieldset>' +
+        '<fieldset><legend>Tus datos</legend>' +
+          '<label class="campo" for="nombre">Nombre y apellido</label>' +
+          '<input type="text" id="nombre" autocomplete="name" maxlength="80" required>' +
+          '<label class="campo" for="email">Email</label>' +
+          '<input type="email" id="email" autocomplete="email" inputmode="email" maxlength="120" required aria-describedby="ayuda-email">' +
+          '<p class="ayuda" id="ayuda-email">Ahí te mandamos las entradas.</p>' +
+          '<label class="campo" for="email2">Repetí el email</label>' +
+          '<input type="email" id="email2" autocomplete="off" inputmode="email" maxlength="120" required>' +
+        '</fieldset>' +
+        '<fieldset id="paso-transf"><legend>Transferí y subí el comprobante</legend>' +
+          '<div class="alias-caja"><p>Transferí <b id="monto-transf">' + pesos(s.precio_transferencia) + '</b> al alias</p>' +
+            '<div class="alias"><strong id="alias">' + esc(t.alias) + '</strong><button type="button" class="boton-chico" id="copiar">Copiar alias</button></div>' +
+            (t.titular ? '<p class="titular">A nombre de ' + esc(t.titular) + (t.cvu ? ' · CVU ' + esc(t.cvu) : '') + '</p>' : '') +
+          '</div>' +
+          '<input type="file" id="comprobante" class="archivo-input" accept="image/*,application/pdf" aria-describedby="archivo-ayuda">' +
+          '<label class="archivo" for="comprobante" id="archivo-label">Subir comprobante</label>' +
+          '<p class="ayuda" id="archivo-ayuda">Captura de pantalla, foto o PDF del comprobante.</p>' +
+        '</fieldset>' +
+        '<div class="total"><span>Total</span><strong id="total">' + pesos(s.precio_transferencia) + '</strong></div>' +
+        '<p class="error" id="error" role="alert" hidden></p>' +
+        '<button class="boton" type="submit" id="enviar">Enviar comprobante</button>' +
+      '</form></section>';
+  }
+
+  function infoHTML() {
+    var s = datos.show;
+    var partes = [];
+    if (datos.venta === 'abierta' && s.cierre_online) {
+      partes.push('<p>La venta online cierra el ' + esc(cierreTxt(s.cierre_online)) + '. Después, las entradas se venden en la puerta' +
+        (s.precio_puerta ? ' a ' + pesos(s.precio_puerta) : '') + '.</p>');
+    }
+    if (datos.politica) partes.push('<p>' + esc(datos.politica) + '</p>');
+    var c = datos.contacto || {};
+    if (c.texto) partes.push('<p>Consultas: ' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.texto) + '</a>' : esc(c.texto)) + '</p>');
+    return partes.length ? '<section class="info">' + partes.join('') + '</section>' : '';
+  }
+
+  function conectarFormulario() {
+    var s = datos.show;
+    var form = document.getElementById('form');
+    var menos = document.getElementById('menos');
+    var mas = document.getElementById('mas');
+    var out = document.getElementById('cantidad');
+    var pasoTransf = document.getElementById('paso-transf');
+    var boton = document.getElementById('enviar');
+    var archivo = document.getElementById('comprobante');
+    var archivoLabel = document.getElementById('archivo-label');
+    var archivoAyuda = document.getElementById('archivo-ayuda');
+    estadoForm = { cantidad: 1, medio: 'transferencia', archivo: null };
+
+    function refrescar() {
+      var precio = estadoForm.medio === 'mp' ? s.precio_mp : s.precio_transferencia;
+      var total = precio * estadoForm.cantidad;
+      out.textContent = estadoForm.cantidad;
+      menos.disabled = estadoForm.cantidad <= 1;
+      mas.disabled = estadoForm.cantidad >= datos.maxCompra;
+      document.getElementById('total').textContent = pesos(total);
+      document.getElementById('monto-transf').textContent = pesos(s.precio_transferencia * estadoForm.cantidad);
+      pasoTransf.hidden = estadoForm.medio !== 'transferencia';
+      boton.textContent = estadoForm.medio === 'mp' ? 'Pagar ' + pesos(total) + ' con Mercado Pago' : 'Enviar comprobante';
+    }
+    menos.addEventListener('click', function () { if (estadoForm.cantidad > 1) { estadoForm.cantidad--; refrescar(); } });
+    mas.addEventListener('click', function () { if (estadoForm.cantidad < datos.maxCompra) { estadoForm.cantidad++; refrescar(); } });
+    Array.prototype.forEach.call(form.querySelectorAll('input[name="medio"]'), function (r) {
+      r.addEventListener('change', function () { estadoForm.medio = r.value; ocultarError(); refrescar(); });
+    });
+
+    document.getElementById('copiar').addEventListener('click', function (ev) {
+      var btn = ev.currentTarget;
+      var alias = (datos.transferencia || {}).alias || '';
+      var listo = function () { btn.textContent = 'Copiado'; setTimeout(function () { btn.textContent = 'Copiar alias'; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(alias).then(listo, function () { seleccionarAlias(); });
+      } else { seleccionarAlias(); }
+    });
+
+    archivo.addEventListener('change', function () {
+      var f = archivo.files && archivo.files[0];
+      estadoForm.archivo = f || null;
+      archivoLabel.classList.toggle('cargado', !!f);
+      archivoLabel.textContent = f ? 'Cambiar comprobante' : 'Subir comprobante';
+      archivoAyuda.textContent = f ? 'Elegiste: ' + f.name : 'Captura de pantalla, foto o PDF del comprobante.';
+      ocultarError();
+    });
+
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var nombre = document.getElementById('nombre');
+      var email = document.getElementById('email');
+      var email2 = document.getElementById('email2');
+      [nombre, email, email2].forEach(function (i) { i.removeAttribute('aria-invalid'); });
+      var problema = null;
+      if (nombre.value.trim().length < 3) problema = [nombre, 'Escribí tu nombre y apellido.'];
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) problema = [email, 'Revisá el email: no parece válido.'];
+      else if (email.value.trim().toLowerCase() !== email2.value.trim().toLowerCase()) problema = [email2, 'Los dos emails no coinciden.'];
+      else if (estadoForm.medio === 'transferencia' && !estadoForm.archivo) problema = [archivo, 'Falta subir el comprobante de la transferencia.'];
+      if (problema) {
+        if (problema[0] !== archivo) problema[0].setAttribute('aria-invalid', 'true');
+        mostrarError(problema[1]);
+        problema[0].focus();
+        return;
+      }
+
+      boton.disabled = true;
+      var base = {
+        action: 'comprar', showId: s.id, nombre: nombre.value.trim(), email: email.value.trim(),
+        cantidad: estadoForm.cantidad, medio: estadoForm.medio
+      };
+      var paso = estadoForm.medio === 'transferencia'
+        ? (boton.textContent = 'Leyendo tu comprobante…', prepararArchivo(estadoForm.archivo).then(function (c) { base.comprobante = c; return base; }))
+        : (boton.textContent = 'Conectando con Mercado Pago…', Promise.resolve(base));
+
+      paso.then(enviar).then(function (r) {
+        if (r.medio === 'mp') { location.href = r.pagar; return; }
+        pintarResultadoTransferencia(r);
+      }).catch(function (err) {
+        boton.disabled = false;
+        refrescar();
+        mostrarError(err.message === 'Failed to fetch' ? 'No pudimos conectarnos. Revisá tu conexión y probá de nuevo.' : err.message);
+      });
+    });
+
+    refrescar();
+  }
+
+  function seleccionarAlias() {
+    var nodo = document.getElementById('alias');
+    var rango = document.createRange();
+    rango.selectNodeContents(nodo);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(rango);
+  }
+  function mostrarError(texto) {
+    var e = document.getElementById('error');
+    e.textContent = texto;
+    e.hidden = false;
+  }
+  function ocultarError() {
+    var e = document.getElementById('error');
+    if (e) e.hidden = true;
+  }
+
+  // Las fotos se achican antes de subirlas: así viajan rápido y la IA las lee igual.
+  function prepararArchivo(file) {
+    if (file.type === 'application/pdf') {
+      if (file.size > 5.5 * 1024 * 1024) return Promise.reject(new Error('El PDF es muy pesado. Subí una captura de pantalla.'));
+      return aBase64(file).then(function (data) { return { tipo: 'application/pdf', data: data }; });
+    }
+    if (!/^image\//.test(file.type)) return Promise.reject(new Error('El comprobante tiene que ser una foto, captura o PDF.'));
+    return new Promise(function (ok, mal) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var lado = 1800;
+        var escala = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * escala);
+        canvas.height = Math.round(img.naturalHeight * escala);
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        var data = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+        ok({ tipo: 'image/jpeg', data: data });
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); mal(new Error('No pudimos abrir esa imagen. Probá con una captura de pantalla.')); };
+      img.src = url;
+    });
+  }
+  function aBase64(file) {
+    return new Promise(function (ok, mal) {
+      var lector = new FileReader();
+      lector.onload = function () { ok(String(lector.result).split(',')[1]); };
+      lector.onerror = function () { mal(new Error('No pudimos leer el archivo.')); };
+      lector.readAsDataURL(file);
+    });
+  }
+
+  function pintarResultadoTransferencia(r) {
+    var confirmada = r.estado === 'confirmada';
+    var cant = r.entradas.length;
+    app.innerHTML = '<div class="aviso">' +
+      '<h2>' + (confirmada ? (cant > 1 ? 'Entradas confirmadas' : 'Entrada confirmada') : 'Comprobante recibido') + '</h2>' +
+      (confirmada
+        ? '<p>Ya encontramos tu transferencia. Te mandamos ' + (cant > 1 ? 'las entradas' : 'la entrada') + ' por mail, y también las tenés acá.</p>'
+        : '<p>Estamos verificando la transferencia. Tus entradas ya tienen su QR y te las mandamos por mail. Quedan habilitadas cuando se confirme el pago, y te avisamos.</p>') +
+      listaEntradas(r.entradas) +
+      '<p class="ayuda" style="margin-top:14px">Si no ves el mail, revisá la carpeta de spam o promociones.</p>' +
+      '</div>';
+    enfocar();
+  }
+
+  /* ---------- vista: vuelta de Mercado Pago ---------- */
+  function vistaOrden(id) {
+    var intentos = 0;
+    vistaCargando('Confirmando tu pago con Mercado Pago');
+    (function consultar() {
+      intentos++;
+      api({ action: 'orden', id: id }).then(function (r) {
+        if (r.estado === 'confirmada') {
+          app.innerHTML = '<div class="aviso"><h2>' + (r.entradas.length > 1 ? 'Entradas confirmadas' : 'Entrada confirmada') + '</h2>' +
+            '<p>Pago aprobado. Te mandamos ' + (r.entradas.length > 1 ? 'las entradas' : 'la entrada') + ' a ' + esc(r.email) + ', y también las tenés acá.</p>' +
+            listaEntradas(r.entradas) + '</div>';
+          enfocar();
+        } else if (r.estado === 'reservada' && intentos < 20) {
+          setTimeout(consultar, 3000);
+        } else if (r.estado === 'reservada') {
+          app.innerHTML = '<div class="aviso"><h2>Todavía sin confirmación</h2>' +
+            '<p>Mercado Pago no nos confirmó el pago todavía. Si ya pagaste, te llegan las entradas por mail en unos minutos.</p>' +
+            '<a class="boton secundario" href="?orden=' + encodeURIComponent(id) + '">Volver a consultar</a></div>';
+        } else {
+          app.innerHTML = '<div class="aviso"><h2>El pago no se completó</h2>' +
+            '<p>No se cobró nada y los lugares se liberaron. Podés intentar de nuevo.</p>' +
+            '<a class="boton" href="./">Volver a comprar</a></div>';
+        }
+      }).catch(function (err) {
+        vistaError(err.message, function () { vistaOrden(id); });
+      });
+    })();
+  }
+
+  /* ---------- vista: entrada con QR ---------- */
+  function vistaEntrada(token) {
+    vistaCargando('Cargando tu entrada');
+    api({ action: 'entrada', t: token }).then(function (r) {
+      var e = r.entrada;
+      var s = r.show || {};
+      var qr = '';
+      try {
+        var q = qrcode(0, 'M');
+        q.addData(urlEntrada(e.token));
+        q.make();
+        qr = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true, alt: 'Código QR de la entrada N° ' + num3(e.numero) });
+      } catch (err) {
+        qr = '<p>No se pudo dibujar el QR. Mostrá este código en la puerta:</p>';
+      }
+      var aviso = e.estado === 'pendiente'
+        ? '<p class="ayuda">Tu pago está en verificación. La entrada queda habilitada cuando se confirme.</p>'
+        : e.estado === 'anulada' ? '<p class="ayuda">Esta entrada fue anulada y no sirve para entrar.</p>'
+        : e.estado === 'usada' ? '<p class="ayuda">Esta entrada ya se usó para ingresar.</p>'
+        : '<p class="ayuda">Subí el brillo del celular para que se escanee rápido en la puerta.</p>';
+      app.innerHTML = '<article class="entrada" aria-labelledby="t-entrada">' +
+        '<div class="entrada-cabeza"><div><p class="entrada-tipo">' + esc(r.banda || 'Entrada') + '</p>' +
+        '<p class="entrada-num" id="t-entrada">N° ' + num3(e.numero) + '</p></div>' + chip(e.estado) + '</div>' +
+        '<div class="entrada-qr">' + qr + '</div>' +
+        '<div class="entrada-datos">' +
+          '<p class="entrada-nombre">' + esc(e.nombre) + '</p>' +
+          '<p>' + esc(s.titulo || '') + '</p>' +
+          '<p>' + esc(fechaLarga(s.fecha)) + (s.hora ? ' · ' + esc(horaTxt(s.hora)) : '') + ' · ' + esc(s.lugar || '') + '</p>' +
+          '<p class="codigo">Código ' + esc(e.token) + '</p>' + aviso +
+        '</div></article>' +
+        '<a class="boton secundario" href="./">Ir a la página del show</a>';
+      document.title = 'Entrada N° ' + num3(e.numero);
+    }).catch(function (err) {
+      vistaError(err.message, function () { vistaEntrada(token); });
+    });
+  }
+
+  /* ---------- modo demo (sin API configurada) ---------- */
+  var DEMO_SHOW = {
+    show: {
+      id: 'DEMO', titulo: 'Prohibido Estacionar en Mole', fecha: '2027-01-02', hora: '21:00', lugar: 'Mole',
+      direccion: '', mapa_url: '', bandas: 'Prohibido Estacionar', precio_transferencia: 8000, precio_mp: 8800,
+      precio_puerta: 0, cierre_online: '2027-01-02 18:00', flyer_url: '', notas: ''
+    },
+    venta: 'abierta', quedan: null, maxCompra: 10,
+    transferencia: { alias: 'pr.estacionar', titular: 'Agustín Oscar Crespi', cvu: '' },
+    contacto: {}, politica: 'Las entradas no tienen devolución, salvo que el show se suspenda.',
+    banda: 'Prohibido Estacionar', ok: true
+  };
+  function esperar(ms, valor) { return new Promise(function (ok) { setTimeout(function () { ok(valor); }, ms); }); }
+  function demoApi(p) {
+    if (p.action === 'show') return esperar(400, DEMO_SHOW);
+    if (p.action === 'orden') return esperar(800, { ok: true, estado: 'confirmada', email: 'tu***@mail.com', entradas: [{ token: 'DEMO0000000000A1', numero: 7, estado: 'valida' }] });
+    if (p.action === 'entrada') {
+      var pend = p.t === 'DEMO0000000000B2';
+      return esperar(400, { ok: true, banda: 'Prohibido Estacionar', show: DEMO_SHOW.show,
+        entrada: { token: p.t, numero: pend ? 8 : 7, nombre: 'Nombre de ejemplo', estado: pend ? 'pendiente' : 'valida' } });
+    }
+    return Promise.reject(new Error('Acción desconocida'));
+  }
+  function demoEnviar(b) {
+    if (b.medio === 'mp') return esperar(600, { ok: true, medio: 'mp', pagar: '?orden=DEMO' });
+    var entradas = [];
+    for (var i = 0; i < b.cantidad; i++) entradas.push({ token: i === 0 ? 'DEMO0000000000B2' : 'DEMO00000000000' + i, numero: 8 + i, estado: 'pendiente' });
+    return esperar(1200, { ok: true, medio: 'transferencia', estado: 'pendiente', entradas: entradas });
+  }
+
+  /* ---------- arranque ---------- */
+  if (params.get('t')) vistaEntrada(params.get('t'));
+  else if (params.get('orden')) vistaOrden(params.get('orden'));
+  else cargarShow();
+})();
+</script>
+</body>
+</html>
