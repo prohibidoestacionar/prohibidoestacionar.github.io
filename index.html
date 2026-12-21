@@ -213,6 +213,8 @@
   .donde-lugar { margin: 6px 0 0; font: 400 44px/1 var(--datos); letter-spacing: 2px; color: var(--rojo-vivo); }
   .donde-dir { margin: 4px 0 0; font-weight: 500; letter-spacing: 1px; }
   .donde-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin-top: 6px; }
+  .donde-reserva { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid rgba(240,238,235,0.2); font-size: 16px; line-height: 1.45; }
+  .donde-reserva b { font: 400 21px/1 var(--datos); letter-spacing: 1.5px; color: var(--rojo-vivo); margin-right: 4px; }
   .donde-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 17px; letter-spacing: 1px; text-transform: uppercase; }
   .info { margin: 20px auto 0; font-size: 16px; color: var(--gris); }
   .info p { margin: 0 0 8px; }
@@ -501,6 +503,12 @@
       esc(datos.consultas) + '</strong>.</p>';
   }
 
+  function conInstagram(texto) {
+    return esc(texto).replace(/@([A-Za-z0-9._]+[A-Za-z0-9_])/g, function (todo, usuario) {
+      return '<a href="https://www.instagram.com/' + usuario + '/" target="_blank" rel="noopener">@' + usuario + '</a>';
+    });
+  }
+
   function nombreLink(url) {
     var ig = String(url || '').match(/instagram\.com\/([A-Za-z0-9._]+)/);
     return ig ? '@' + ig[1] : 'Web del lugar';
@@ -516,6 +524,7 @@
         (s.mapa_url ? '<a href="' + esc(s.mapa_url) + '" target="_blank" rel="noopener">Cómo llegar</a>' : '') +
         (s.lugar_link ? '<a href="' + esc(s.lugar_link) + '" target="_blank" rel="noopener">' + esc(nombreLink(s.lugar_link)) + '</a>' : '') +
       '</p>' : '') +
+      (s.reservas ? '<p class="donde-reserva"><b>Para reservar mesa:</b> ' + conInstagram(s.reservas) + '</p>' : '') +
       '</section>';
   }
   function pintarPie() {
@@ -758,7 +767,7 @@
     show: {
       id: 'DEMO', titulo: 'Prohibido Estacionar en Mole', fecha: '2027-01-02', hora: '21:00', lugar: 'Mole Club',
       direccion: 'Gascón 3156, Mar del Plata', mapa_url: 'https://www.google.com/maps/search/?api=1&query=Mole+Club+Gasc%C3%B3n+3156+Mar+del+Plata',
-      lugar_logo: 'https://www.moleclub.com.ar/mole-club.jpeg', lugar_link: 'https://www.instagram.com/moleclub_/', bandas: 'Prohibido Estacionar', precio_transferencia: 8000, precio_mp: 8800,
+      lugar_logo: 'https://www.moleclub.com.ar/mole-club.jpeg', lugar_link: 'https://www.instagram.com/moleclub_/', bandas: 'Invitados: Twingo Fun', reservas: 'Escribile a Mole Club por Instagram: @moleclub_', precio_transferencia: 8000, precio_mp: 8800,
       precio_puerta: 0, cierre_online: '2027-01-02 18:00', flyer_url: '', notas: ''
     },
     venta: 'abierta', quedan: null, maxCompra: 10,
