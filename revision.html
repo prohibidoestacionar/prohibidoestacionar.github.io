@@ -101,6 +101,33 @@
   .vacio { margin: 16px 0 0; color: var(--gris); }
   .cargando { margin-top: 40px; text-align: center; color: var(--gris); font: 400 26px/1 var(--datos); letter-spacing: 2px; }
   .nota { margin: 24px 0 0; font-size: 14px; color: var(--gris); }
+
+  /* Invitados */
+  .tarjeta { margin-top: 10px; padding: 12px 14px 16px; background: var(--carbon); border: 2px solid var(--linea); border-top: 4px solid var(--rojo); border-radius: 4px; }
+  .tarjeta h3 { margin: 0; font: 400 24px/1.1 var(--datos); letter-spacing: 1.5px; }
+  .tarjeta p.ayuda { margin: 4px 0 0; font-size: 15px; color: var(--gris); }
+  fieldset { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
+  legend { padding: 0; margin-bottom: 6px; font: 400 20px/1.2 var(--datos); letter-spacing: 1.5px; }
+  .bandas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .bandas label { position: relative; margin: 0; display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 6px 10px; border: 2px solid var(--linea); border-radius: 4px; font: 400 22px/1.1 var(--datos); letter-spacing: 1px; text-align: center; cursor: pointer; }
+  .bandas input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .bandas label:has(input:checked) { background: var(--rojo); border-color: var(--rojo); color: #fff; }
+  .bandas label:has(input:focus-visible) { outline: 3px solid var(--celeste); outline-offset: 3px; }
+  .campo-label { display: block; margin: 12px 0 4px; font: 500 16px/1.2 var(--texto); letter-spacing: .5px; }
+  .entrada { width: 100%; min-height: 50px; padding: 10px 12px; background: #121212; color: var(--blanco); border: 2px solid #55514C; border-radius: 4px; font: 400 18px var(--texto); }
+  .entrada:focus { border-color: var(--blanco); outline: none; }
+  .entrada[aria-invalid="true"] { border-color: var(--rojo-texto); }
+  .contador { display: inline-flex; align-items: stretch; border: 2px solid var(--blanco); border-radius: 4px; }
+  .contador button { width: 52px; min-height: 50px; border: 0; background: transparent; color: var(--blanco); font: 400 32px/1 var(--datos); }
+  .contador button:disabled { color: #5E5A55; cursor: default; }
+  .contador output { min-width: 60px; display: grid; place-items: center; padding-top: 3px; font: 400 36px/1 var(--datos); border-left: 2px solid var(--blanco); border-right: 2px solid var(--blanco); }
+  .ok { margin: 12px 0 0; padding: 10px 12px; border-left: 4px solid var(--celeste); background: var(--carbon-2); }
+  .invitado-acciones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .invitado-acciones button { min-height: 44px; padding: 6px 12px; background: transparent; color: var(--blanco); border: 2px solid var(--linea); border-radius: 4px; font-size: 15px; }
+  .invitado-acciones button.armado { background: #A50F16; border-color: #A50F16; color: #fff; }
+  .invitado-acciones button:disabled { opacity: .5; cursor: default; }
+  .mail-inv { grid-column: 1 / -1; font-size: 15px; color: var(--gris); overflow-wrap: anywhere; }
+  .cifra.invitados b { color: var(--blanco); }
 </style>
 </head>
 <body>
@@ -127,6 +154,8 @@
   var filtro = 'todas';
   var cargandoAhora = false;
   var temporizador = null;
+  var montado = false;
+  var invitado = { cantidad: 1, de: '' };
 
   function leerClave() { try { return localStorage.getItem('pe_revision_clave') || ''; } catch (e) { return ''; } }
   function guardarClave(v) { try { if (v) localStorage.setItem('pe_revision_clave', v); else localStorage.removeItem('pe_revision_clave'); } catch (e) { /* sin almacenamiento: pide la clave cada vez */ } }
@@ -138,16 +167,17 @@
   function pesos(n) { return '$' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
 
-  function pedir() {
+  function pedir(extra) {
     if (!API) return Promise.reject(new Error('La página no está conectada al sistema.'));
-    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'revision', pin: clave }) })
+    var cuerpo = Object.assign({ action: 'revision', pin: clave }, extra || {});
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(cuerpo) })
       .then(function (r) { return r.json(); }, function () {
         var e = new Error('Sin conexión con el sistema. Revisá la señal y probá de nuevo.'); e.red = true; throw e;
       })
       .then(function (d) {
         if (!d || !d.ok) {
           var e = new Error((d && d.error) || 'El sistema no respondió bien.');
-          e.clave = /[Cc]lave|intentos/.test(e.message);
+          e.clave = /^Clave incorrecta|intentos equivocados|Todavía no hay clave|distinta del PIN/.test(e.message);
           throw e;
         }
         return d;
@@ -157,12 +187,13 @@
   /* ---------- Clave ---------- */
   function pintarClave(mensaje) {
     parar();
+    montado = false;
     botonSalir.hidden = true;
     document.getElementById('barra-show').textContent = 'Prohibido Estacionar';
     app.innerHTML =
       '<form class="pin" id="form-clave" novalidate>' +
         '<h1>Cómo va la venta</h1>' +
-        '<p>Ingresá la clave que te pasó la banda. Desde acá se ve todo, pero no se cambia nada.</p>' +
+        '<p>Ingresá la clave que te pasó la banda. Desde acá ves cómo va la venta y sumás invitados.</p>' +
         '<label for="clave">Clave</label>' +
         '<input class="campo" id="clave" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>' +
         '<button class="boton" type="submit" id="entrar">Entrar</button>' +
@@ -195,37 +226,68 @@
   };
 
   /* ---------- Principal ---------- */
+  // La estructura se arma una sola vez; al actualizar cambian los números y las listas,
+  // así no se pierde lo que alguien esté escribiendo en el formulario de invitados.
   function pintarPrincipal(aviso) {
     botonSalir.hidden = false;
+    if (!montado) montar();
     var s = datos.show || {};
     var r = datos.resumen || {};
     document.getElementById('barra-show').textContent = [s.titulo, s.lugar].filter(Boolean).join(' · ');
     var cupo = Number(r.cupo) || 0;
     var ocupadas = Number(r.ocupadas) || 0;
     var lleno = cupo ? Math.min(100, Math.round(ocupadas * 100 / cupo)) : 0;
-    var estados = { abierta: 'Venta online abierta', agotada: 'Agotadas', cerrada: 'Venta online cerrada' };
+    var estados = { abierta: 'Venta online abierta', agotada: 'Sin lugar', cerrada: 'Venta online cerrada' };
+    document.getElementById('portada').innerHTML =
+      '<div class="vendidas"><b>' + (Number(r.vendidas) || 0) + '</b><span>entradas vendidas</span></div>' +
+      '<div class="barra-cupo">' +
+        '<p><b>' + (Number(r.quedan) || 0) + '</b> lugares libres de ' + cupo + '</p>' +
+        '<div class="medidor" role="img" aria-label="' + lleno + '% del cupo ocupado"><i style="width:' + lleno + '%"></i></div>' +
+        '<p class="venta-estado">' + esc(estados[r.venta] || '') + '</p>' +
+      '</div>';
+    document.getElementById('cifras').innerHTML =
+      cifra('cobrado', pesos(r.cobradoTransferencia), 'cobrado por transferencia') +
+      cifra('cobrado', pesos(r.cobradoMP), 'cobrado por Mercado Pago') +
+      cifra('cobrado', pesos(r.cobradoPuerta), 'en la puerta (' + plural(Number(r.vendidasPuerta) || 0, 'entrada', 'entradas') + ')') +
+      cifra(r.porRevisar ? 'revisar' : '', String(Number(r.porRevisar) || 0), 'transferencias por revisar') +
+      cifra('invitados', String(Number(r.invitados) || 0), 'invitados') +
+      cifra('', String(Number(r.ingresaron) || 0), 'ya entraron al show') +
+      cifra('', pesos((Number(r.cobradoTransferencia) || 0) + (Number(r.cobradoMP) || 0) + (Number(r.cobradoPuerta) || 0)), 'total cobrado');
+    document.getElementById('hora').textContent = aviso || ('Actualizado a las ' + String(datos.actualizado || '').slice(11, 16));
+    var boton = document.getElementById('actualizar');
+    boton.disabled = false; boton.textContent = 'Actualizar';
+    pintarBandas();
+    pintarInvitados();
+    pintarLista();
+  }
 
+  function montar() {
+    montado = true;
+    invitado = { cantidad: 1, de: leerBanda() };
     app.innerHTML =
-      '<section class="portada" aria-label="Resumen">' +
-        '<div class="vendidas"><b>' + (Number(r.vendidas) || 0) + '</b><span>entradas vendidas</span></div>' +
-        '<div class="barra-cupo">' +
-          '<p><b>' + (Number(r.quedan) || 0) + '</b> lugares libres de ' + cupo + '</p>' +
-          '<div class="medidor" role="img" aria-label="' + lleno + '% del cupo ocupado"><i style="width:' + lleno + '%"></i></div>' +
-          '<p class="venta-estado">' + esc(estados[r.venta] || '') + '</p>' +
-        '</div>' +
-      '</section>' +
-      '<div class="cifras">' +
-        cifra('cobrado', pesos(r.cobradoTransferencia), 'cobrado por transferencia') +
-        cifra('cobrado', pesos(r.cobradoMP), 'cobrado por Mercado Pago') +
-        cifra('cobrado', pesos(r.cobradoPuerta), 'en la puerta (' + plural(Number(r.vendidasPuerta) || 0, 'entrada', 'entradas') + ')') +
-        cifra(r.porRevisar ? 'revisar' : '', String(Number(r.porRevisar) || 0), 'transferencias por revisar') +
-        cifra('', String(Number(r.ingresaron) || 0), 'ya entraron al show') +
-        cifra('', pesos((Number(r.cobradoTransferencia) || 0) + (Number(r.cobradoMP) || 0) + (Number(r.cobradoPuerta) || 0)), 'total cobrado') +
-      '</div>' +
+      '<section class="portada" id="portada" aria-label="Resumen"></section>' +
+      '<div class="cifras" id="cifras"></div>' +
       '<div class="refresco">' +
-        '<span id="hora" aria-live="polite">' + (aviso ? esc(aviso) : 'Actualizado a las ' + esc(String(datos.actualizado || '').slice(11, 16))) + '</span>' +
+        '<span id="hora" aria-live="polite"></span>' +
         '<button type="button" class="btn-chico" id="actualizar">Actualizar</button>' +
       '</div>' +
+      '<h2 class="seccion" id="t-invitados">Invitados</h2>' +
+      '<form class="tarjeta" id="form-invitado" novalidate aria-labelledby="t-sumar">' +
+        '<h3 id="t-sumar">Sumar invitado</h3>' +
+        '<p class="ayuda">Ocupa lugar en el cupo y le llega un mail con un QR por persona.</p>' +
+        '<fieldset><legend>De parte de</legend><div class="bandas" id="bandas"></div></fieldset>' +
+        '<label class="campo-label" for="inv-nombre">Nombre y apellido</label>' +
+        '<input class="entrada" id="inv-nombre" type="text" autocomplete="off" maxlength="80">' +
+        '<label class="campo-label" for="inv-email">Mail</label>' +
+        '<input class="entrada" id="inv-email" type="email" inputmode="email" autocomplete="off" maxlength="120">' +
+        '<p class="campo-label" id="l-lugares">Cuántos lugares</p>' +
+        '<div class="contador" role="group" aria-labelledby="l-lugares"><button type="button" id="inv-menos" aria-label="Un lugar menos">−</button>' +
+          '<output id="inv-cantidad" aria-live="polite">1</output>' +
+          '<button type="button" id="inv-mas" aria-label="Un lugar más">+</button></div>' +
+        '<button class="boton" type="submit" id="inv-sumar">Sumar y mandar QR</button>' +
+        '<div id="inv-aviso" aria-live="polite"></div>' +
+      '</form>' +
+      '<ul class="lista" id="lista-invitados" aria-labelledby="t-invitados"></ul>' +
       '<h2 class="seccion">Compras</h2>' +
       '<div class="filtros" role="group" aria-label="Qué compras ver">' +
         botonFiltro('todas', 'Todas') + botonFiltro('pagada', 'Pagadas') + botonFiltro('revisar', 'Por revisar') + botonFiltro('puerta', 'En la puerta') +
@@ -233,7 +295,6 @@
       '<ul class="lista" id="lista"></ul>' +
       '<p class="nota">Las transferencias por revisar las confirma la banda. Esta página se actualiza sola cada minuto.</p>';
 
-    pintarLista();
     document.getElementById('actualizar').onclick = function () { actualizar(true); };
     Array.prototype.forEach.call(app.querySelectorAll('[data-filtro]'), function (b) {
       b.onclick = function () {
@@ -242,6 +303,14 @@
         pintarLista();
       };
     });
+    document.getElementById('inv-menos').onclick = function () { if (invitado.cantidad > 1) { invitado.cantidad--; pintarCantidad(); } };
+    document.getElementById('inv-mas').onclick = function () { if (invitado.cantidad < maxInvitados()) { invitado.cantidad++; pintarCantidad(); } };
+    document.getElementById('form-invitado').onsubmit = function (ev) { ev.preventDefault(); sumarInvitado(); };
+    document.getElementById('lista-invitados').onclick = function (ev) {
+      var b = ev.target.closest('button[data-accion]');
+      if (b) accionInvitado(b);
+    };
+    pintarCantidad();
   }
 
   function cifra(clase, valor, texto) {
@@ -251,6 +320,115 @@
     return '<button type="button" data-filtro="' + id + '" aria-pressed="' + (filtro === id) + '">' + texto + '</button>';
   }
 
+  /* ---------- Invitados ---------- */
+  function leerBanda() { try { return localStorage.getItem('pe_revision_de') || ''; } catch (e) { return ''; } }
+  function guardarBanda(v) { try { localStorage.setItem('pe_revision_de', v); } catch (e) { /* sin almacenamiento */ } }
+  function maxInvitados() { return (datos && datos.maxInvitados) || 10; }
+
+  function pintarBandas() {
+    var caja = document.getElementById('bandas');
+    var bandas = datos.bandas || [];
+    var actual = caja.getAttribute('data-bandas');
+    if (actual === JSON.stringify(bandas)) return;
+    caja.setAttribute('data-bandas', JSON.stringify(bandas));
+    if (bandas.indexOf(invitado.de) < 0) invitado.de = bandas.length === 1 ? bandas[0] : '';
+    caja.innerHTML = bandas.map(function (b, i) {
+      return '<label><input type="radio" name="inv-de" value="' + esc(b) + '"' + (b === invitado.de ? ' checked' : '') + '><span>' + esc(b) + '</span></label>';
+    }).join('');
+    Array.prototype.forEach.call(caja.querySelectorAll('input'), function (i) {
+      i.onchange = function () { invitado.de = i.value; guardarBanda(i.value); };
+    });
+  }
+
+  function pintarCantidad() {
+    document.getElementById('inv-cantidad').textContent = invitado.cantidad;
+    document.getElementById('inv-menos').disabled = invitado.cantidad <= 1;
+    document.getElementById('inv-mas').disabled = invitado.cantidad >= maxInvitados();
+  }
+
+  function avisoInvitado(texto, esError) {
+    document.getElementById('inv-aviso').innerHTML = texto ? '<p class="' + (esError ? 'error' : 'ok') + '"' + (esError ? ' role="alert"' : '') + '>' + texto + '</p>' : '';
+  }
+
+  function sumarInvitado() {
+    var nombre = document.getElementById('inv-nombre');
+    var email = document.getElementById('inv-email');
+    [nombre, email].forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    var problema = null;
+    if (!invitado.de) problema = [document.querySelector('input[name="inv-de"]'), 'Elegí de parte de qué banda es el invitado.'];
+    else if (nombre.value.trim().length < 3) problema = [nombre, 'Escribí el nombre y apellido del invitado.'];
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) problema = [email, 'Revisá el mail: no parece válido.'];
+    if (problema) {
+      if (problema[0] && problema[0].tagName === 'INPUT' && problema[0].type !== 'radio') problema[0].setAttribute('aria-invalid', 'true');
+      avisoInvitado(esc(problema[1]), true);
+      if (problema[0]) problema[0].focus();
+      return;
+    }
+    var boton = document.getElementById('inv-sumar');
+    boton.disabled = true; boton.textContent = 'Mandando el QR';
+    avisoInvitado('');
+    pedir({ accion: 'invitar', de: invitado.de, nombre: nombre.value.trim(), email: email.value.trim(), cantidad: invitado.cantidad })
+      .then(function (d) {
+        datos = d;
+        var inv = d.invitado || {};
+        nombre.value = ''; email.value = ''; invitado.cantidad = 1; pintarCantidad();
+        pintarPrincipal();
+        avisoInvitado(inv.mail
+          ? 'Listo: <b>' + esc(inv.nombre) + '</b> quedó invitado (' + plural(inv.cantidad, 'lugar', 'lugares') + ') y le mandamos el QR a ' + esc(inv.email) + '.'
+          : 'Quedó invitado <b>' + esc(inv.nombre) + '</b>, pero el mail no salió. Probá con Reenviar mail en la lista.', !inv.mail);
+        nombre.focus();
+      })
+      .catch(function (err) {
+        if (err.clave) { clave = ''; guardarClave(''); pintarClave(err.message); return; }
+        avisoInvitado(esc(err.message), true);
+      })
+      .then(function () {
+        var b = document.getElementById('inv-sumar');
+        if (b) { b.disabled = false; b.textContent = 'Sumar y mandar QR'; }
+      });
+  }
+
+  function pintarInvitados() {
+    var lista = document.getElementById('lista-invitados');
+    var invitados = datos.invitados || [];
+    if (!invitados.length) { lista.innerHTML = '<li class="vacio">Todavía no hay invitados.</li>'; return; }
+    lista.innerHTML = invitados.map(function (v) {
+      var entraron = v.entraron ? ' · ' + (v.cantidad > 1 ? 'entraron ' + v.entraron + ' de ' + v.cantidad : 'ya entró') : '';
+      return '<li>' +
+        '<span class="quien">' + esc(v.nombre) + '</span>' +
+        '<span class="estado pagada">' + esc(plural(v.cantidad, 'lugar', 'lugares')) + '</span>' +
+        '<span class="detalle">De ' + esc(v.de) + ' · ' + esc(v.dia + ' ' + v.hora) + esc(entraron) + (v.mail ? '' : ' · el mail no salió') + '</span>' +
+        '<span class="mail-inv">' + esc(v.email) + '</span>' +
+        '<span class="invitado-acciones">' +
+          '<button type="button" data-accion="reenviar" data-id="' + esc(v.id) + '">Reenviar mail</button>' +
+          (v.entraron ? '' : '<button type="button" data-accion="anular" data-id="' + esc(v.id) + '">Anular</button>') +
+        '</span>' +
+      '</li>';
+    }).join('');
+  }
+
+  function accionInvitado(b) {
+    var id = b.getAttribute('data-id');
+    if (b.getAttribute('data-accion') === 'anular' && !b.classList.contains('armado')) {
+      b.classList.add('armado'); b.textContent = 'Tocá de nuevo para anular';
+      setTimeout(function () { if (b.isConnected && b.classList.contains('armado')) { b.classList.remove('armado'); b.textContent = 'Anular'; } }, 4000);
+      return;
+    }
+    var accion = b.getAttribute('data-accion') === 'anular' ? 'anularInvitado' : 'reenviarInvitado';
+    b.disabled = true; b.textContent = accion === 'anularInvitado' ? 'Anulando' : 'Mandando';
+    pedir({ accion: accion, compra: id }).then(function (d) {
+      datos = d;
+      pintarPrincipal();
+      if (d.anulado) avisoInvitado('Anulamos la invitación de <b>' + esc(d.anulado.nombre) + '</b>. ' + (d.anulado.cantidad > 1 ? 'Esos ' + d.anulado.cantidad + ' lugares quedaron libres.' : 'Ese lugar quedó libre.'));
+      if (d.reenviado) avisoInvitado('Le mandamos el mail de nuevo a ' + esc(d.reenviado.email) + '.');
+    }).catch(function (err) {
+      if (err.clave) { clave = ''; guardarClave(''); pintarClave(err.message); return; }
+      avisoInvitado(esc(err.message), true);
+      pintarInvitados();
+    });
+  }
+
+  /* ---------- Compras ---------- */
   function pintarLista() {
     var lista = document.getElementById('lista');
     if (!lista) return;
@@ -286,13 +464,14 @@
       pintarPrincipal();
     }).catch(function (err) {
       if (err.clave) { clave = ''; guardarClave(''); pintarClave(err.message); return; }
-      if (datos) pintarPrincipal(aMano ? err.message : 'No se pudo actualizar. Se reintenta en un minuto.');
+      if (datos && montado) pintarPrincipal(aMano ? err.message : 'No se pudo actualizar. Se reintenta en un minuto.');
       else pintarError(err.message);
     }).then(function () { cargandoAhora = false; });
   }
 
   function pintarError(mensaje) {
     botonSalir.hidden = false;
+    montado = false;
     app.innerHTML = '<p class="error" role="alert">' + esc(mensaje) + '</p>' +
       '<button class="boton" type="button" id="reintentar">Probar de nuevo</button>';
     document.getElementById('reintentar').onclick = function () { app.innerHTML = '<p class="cargando">Cargando</p>'; actualizar(true); };
@@ -303,7 +482,7 @@
     temporizador = setInterval(function () { if (!document.hidden) actualizar(false); }, 60000);
   }
   function parar() { if (temporizador) { clearInterval(temporizador); temporizador = null; } }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && datos && clave) actualizar(false); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && datos && clave && montado) actualizar(false); });
 
   /* ---------- Arranque ---------- */
   if (clave) {
