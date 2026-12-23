@@ -198,6 +198,12 @@
   }
   .boton-chico:hover { background: var(--blanco); color: var(--negro); }
   .titular { font-size: 15px; color: var(--gris); }
+  .alias-espera { margin: 0; padding: 12px 14px; border: 2px dashed var(--linea); border-radius: var(--radio); color: var(--gris); font-size: 16px; }
+  .alias-espera b { color: var(--blanco); font-weight: 600; }
+  .alias-caja:focus { outline: none; }
+  .alias-caja:focus-visible { outline: 3px solid var(--celeste); outline-offset: 3px; }
+  .volver { margin: 12px 0 0; font-size: 16px; line-height: 1.4; }
+  .volver b { font-weight: 600; color: var(--celeste); }
 
   .archivo-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
   .archivo {
@@ -546,13 +552,17 @@
           '<input type="email" id="email2" autocomplete="off" inputmode="email" maxlength="120" required>' +
         '</fieldset>' +
         '<fieldset class="paso" id="paso-transf"><legend><b>4</b> · Transferí y subí el comprobante</legend>' +
-          '<div class="alias-caja"><p>Transferí <b id="monto-transf">' + pesos(s.precio_transferencia) + '</b> al alias</p>' +
-            '<div class="alias"><strong id="alias">' + esc(t.alias) + '</strong><button type="button" class="boton-chico" id="copiar">Copiar alias</button></div>' +
-            (t.titular ? '<p class="titular">A nombre de ' + esc(t.titular) + (t.cvu ? ' · CVU ' + esc(t.cvu) : '') + '</p>' : '') +
+          '<p class="alias-espera" id="alias-espera">Completá tus datos y tocá <b>Ver el alias</b>. Ahí te mostramos a dónde transferir.</p>' +
+          '<div id="transf-datos" hidden>' +
+            '<div class="alias-caja" tabindex="-1" id="alias-caja"><p>Transferí <b id="monto-transf">' + pesos(s.precio_transferencia) + '</b> al alias</p>' +
+              '<div class="alias"><strong id="alias"></strong><button type="button" class="boton-chico" id="copiar">Copiar alias</button></div>' +
+              (t.titular ? '<p class="titular">A nombre de ' + esc(t.titular) + (t.cvu ? ' · CVU ' + esc(t.cvu) : '') + '</p>' : '') +
+            '</div>' +
+            '<p class="volver"><b>Después de transferir, volvé a esta página y subí el comprobante.</b> Sin el comprobante no te llegan las entradas.</p>' +
+            '<input type="file" id="comprobante" class="archivo-input" accept="image/*,application/pdf" aria-describedby="archivo-ayuda">' +
+            '<label class="archivo" for="comprobante" id="archivo-label">Subir comprobante</label>' +
+            '<p class="ayuda" id="archivo-ayuda">Captura de pantalla, foto o PDF del comprobante.</p>' +
           '</div>' +
-          '<input type="file" id="comprobante" class="archivo-input" accept="image/*,application/pdf" aria-describedby="archivo-ayuda">' +
-          '<label class="archivo" for="comprobante" id="archivo-label">Subir comprobante</label>' +
-          '<p class="ayuda" id="archivo-ayuda">Captura de pantalla, foto o PDF del comprobante.</p>' +
         '</fieldset>' +
         '<div class="total"><span>Total</span><strong id="total">' + pesos(s.precio_transferencia) + '</strong></div>' +
         '<p class="error" id="error" role="alert" hidden></p>' +
@@ -620,7 +630,10 @@
     var archivo = document.getElementById('comprobante');
     var archivoLabel = document.getElementById('archivo-label');
     var archivoAyuda = document.getElementById('archivo-ayuda');
-    estadoForm = { cantidad: 1, medio: 'transferencia', archivo: null };
+    var nombre = document.getElementById('nombre');
+    var email = document.getElementById('email');
+    var email2 = document.getElementById('email2');
+    estadoForm = { cantidad: 1, medio: 'transferencia', archivo: null, aliasVisible: false };
 
     function refrescar() {
       var precio = estadoForm.medio === 'mp' ? s.precio_mp : s.precio_transferencia;
@@ -631,13 +644,61 @@
       document.getElementById('total').textContent = pesos(total);
       document.getElementById('monto-transf').textContent = pesos(s.precio_transferencia * estadoForm.cantidad);
       pasoTransf.hidden = estadoForm.medio !== 'transferencia';
-      boton.textContent = estadoForm.medio === 'mp' ? 'Ir a pagar ' + pesos(total) : 'Enviar comprobante';
+      boton.textContent = estadoForm.medio === 'mp' ? 'Ir a pagar ' + pesos(total)
+        : (estadoForm.aliasVisible ? 'Enviar comprobante' : 'Ver el alias');
     }
-    menos.addEventListener('click', function () { if (estadoForm.cantidad > 1) { estadoForm.cantidad--; refrescar(); } });
-    mas.addEventListener('click', function () { if (estadoForm.cantidad < datos.maxCompra) { estadoForm.cantidad++; refrescar(); } });
+
+    // El alias se muestra recién con los datos completos: así nadie transfiere sin dejar su mail.
+    function mostrarAlias(conFoco) {
+      estadoForm.aliasVisible = true;
+      document.getElementById('alias').textContent = (datos.transferencia || {}).alias || '';
+      document.getElementById('alias-espera').hidden = true;
+      document.getElementById('transf-datos').hidden = false;
+      refrescar();
+      if (conFoco) {
+        var caja = document.getElementById('alias-caja');
+        caja.focus({ preventScroll: true });
+        caja.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
+
+    // Lo que la persona ya escribió queda guardado unas horas en este celular, por si al ir
+    // a la app del banco el navegador recarga la página.
+    function guardarBorrador() {
+      try {
+        localStorage.setItem('pe_borrador', JSON.stringify({
+          show: s.id, nombre: nombre.value, email: email.value, email2: email2.value,
+          cantidad: estadoForm.cantidad, medio: estadoForm.medio, alias: estadoForm.aliasVisible, hora: Date.now()
+        }));
+      } catch (e) { /* sin almacenamiento: no se recuerda */ }
+    }
+    function recuperarBorrador() {
+      var b = null;
+      try { b = JSON.parse(localStorage.getItem('pe_borrador') || 'null'); } catch (e) { b = null; }
+      if (!b || b.show !== s.id || !(Date.now() - b.hora < 6 * 3600e3)) return;
+      nombre.value = b.nombre || ''; email.value = b.email || ''; email2.value = b.email2 || '';
+      estadoForm.cantidad = Math.min(Math.max(1, Number(b.cantidad) || 1), datos.maxCompra);
+      if (b.medio === 'mp' || b.medio === 'transferencia') {
+        estadoForm.medio = b.medio;
+        var radio = form.querySelector('input[name="medio"][value="' + b.medio + '"]');
+        if (radio) radio.checked = true;
+      }
+      if (b.alias && !problemaDatos()) mostrarAlias(false);
+    }
+
+    function problemaDatos() {
+      if (nombre.value.trim().length < 3) return [nombre, 'Escribí tu nombre y apellido.'];
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) return [email, 'Revisá el email: no parece válido.'];
+      if (email.value.trim().toLowerCase() !== email2.value.trim().toLowerCase()) return [email2, 'Los dos emails no coinciden.'];
+      return null;
+    }
+
+    menos.addEventListener('click', function () { if (estadoForm.cantidad > 1) { estadoForm.cantidad--; refrescar(); guardarBorrador(); } });
+    mas.addEventListener('click', function () { if (estadoForm.cantidad < datos.maxCompra) { estadoForm.cantidad++; refrescar(); guardarBorrador(); } });
     Array.prototype.forEach.call(form.querySelectorAll('input[name="medio"]'), function (r) {
-      r.addEventListener('change', function () { estadoForm.medio = r.value; ocultarError(); refrescar(); });
+      r.addEventListener('change', function () { estadoForm.medio = r.value; ocultarError(); refrescar(); guardarBorrador(); });
     });
+    [nombre, email, email2].forEach(function (i) { i.addEventListener('input', guardarBorrador); });
 
     document.getElementById('copiar').addEventListener('click', function (ev) {
       var btn = ev.currentTarget;
@@ -659,15 +720,15 @@
 
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
-      var nombre = document.getElementById('nombre');
-      var email = document.getElementById('email');
-      var email2 = document.getElementById('email2');
       [nombre, email, email2].forEach(function (i) { i.removeAttribute('aria-invalid'); });
-      var problema = null;
-      if (nombre.value.trim().length < 3) problema = [nombre, 'Escribí tu nombre y apellido.'];
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) problema = [email, 'Revisá el email: no parece válido.'];
-      else if (email.value.trim().toLowerCase() !== email2.value.trim().toLowerCase()) problema = [email2, 'Los dos emails no coinciden.'];
-      else if (estadoForm.medio === 'transferencia' && !estadoForm.archivo) problema = [archivo, 'Falta subir el comprobante de la transferencia.'];
+      var problema = problemaDatos();
+      if (!problema && estadoForm.medio === 'transferencia' && !estadoForm.aliasVisible) {
+        ocultarError();
+        mostrarAlias(true);
+        guardarBorrador();
+        return;
+      }
+      if (!problema && estadoForm.medio === 'transferencia' && !estadoForm.archivo) problema = [archivo, 'Falta subir el comprobante de la transferencia.'];
       if (problema) {
         if (problema[0] !== archivo) problema[0].setAttribute('aria-invalid', 'true');
         mostrarError(problema[1]);
@@ -685,6 +746,7 @@
         : (boton.textContent = 'Conectando con Mercado Pago…', Promise.resolve(base));
 
       paso.then(enviar).then(function (r) {
+        try { localStorage.removeItem('pe_borrador'); } catch (e) { /* sin almacenamiento */ }
         if (r.medio === 'mp') { location.href = r.pagar; return; }
         pintarResultadoTransferencia(r);
       }).catch(function (err) {
@@ -694,6 +756,7 @@
       });
     });
 
+    recuperarBorrador();
     refrescar();
   }
 
