@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<title>Ventas · Prohibido Estacionar</title>
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+  /*
+   * Página de revisión: la usan personas de confianza para ver cómo va la venta.
+   * Solo lee. Misma estética que la página de venta y la de la puerta: negro, rojo de la banda,
+   * celeste para lo cobrado y amarillo para lo que falta revisar.
+   */
+  :root {
+    --negro: #000000;
+    --carbon: #0D0D0D;
+    --carbon-2: #161616;
+    --linea: #3A3A3A;
+    --blanco: #F0EEEB;
+    --gris: #B5B0A8;
+    --rojo: #C81616;
+    --rojo-texto: #FF4545;
+    --celeste: #1EC8F0;
+    --duda: #F2B705;
+    --titulo: "Anton", "Impact", "Arial Narrow", sans-serif;
+    --datos: "Bebas Neue", "Oswald", "Arial Narrow", sans-serif;
+    --texto: "Oswald", "Arial Narrow", system-ui, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; background: var(--negro); }
+  body { margin: 0; background: var(--negro); color: var(--blanco); font: 400 18px/1.45 var(--texto); min-height: 100vh; }
+  img { max-width: 100%; display: block; }
+  :focus-visible { outline: 3px solid var(--celeste); outline-offset: 3px; }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+
+  .barra { border-bottom: 2px solid var(--rojo); }
+  .barra-in { max-width: 720px; margin: 0 auto; padding: 8px 14px; display: flex; align-items: center; gap: 10px; }
+  .barra img { width: 38px; height: auto; }
+  .barra-texto { flex: 1; min-width: 0; }
+  .barra-titulo { margin: 0; font: 400 24px/1 var(--titulo); letter-spacing: .02em; }
+  .barra-show { margin: 2px 0 0; font-size: 14px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn-chico { min-height: 44px; padding: 6px 12px; background: transparent; color: var(--blanco); border: 2px solid var(--linea); border-radius: 4px; font-size: 15px; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 12px 14px 32px; }
+
+  /* Clave */
+  .pin { margin-top: 32px; max-width: 460px; }
+  .pin h1 { margin: 0 0 6px; font: 400 40px/1 var(--datos); letter-spacing: 2px; }
+  .pin p { margin: 0 0 18px; color: var(--gris); }
+  label { display: block; font: 400 20px/1.2 var(--datos); letter-spacing: 1.5px; margin-bottom: 6px; }
+  .campo { width: 100%; min-height: 56px; padding: 10px 14px; background: var(--carbon-2); color: var(--blanco); border: 2px solid var(--linea); border-radius: 4px; font: 400 34px/1 var(--datos); letter-spacing: 10px; text-align: center; }
+  .campo:focus { border-color: var(--celeste); outline: none; }
+  .boton { width: 100%; min-height: 58px; margin-top: 14px; padding: 8px 12px; border: 0; border-radius: 4px; background: var(--rojo); color: #fff; font: 400 28px/1.1 var(--datos); letter-spacing: 2px; }
+  .boton:disabled { opacity: .6; cursor: default; }
+  .error { margin: 12px 0 0; padding: 10px 12px; border-left: 4px solid var(--rojo-texto); background: var(--carbon-2); color: var(--blanco); }
+
+  /* Lo principal: cuántas se vendieron */
+  .portada { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 6px 0 14px; border-bottom: 1px solid var(--linea); }
+  .vendidas b { display: block; font: 400 96px/.9 var(--titulo); }
+  .vendidas span { display: block; margin-top: 6px; font: 400 22px/1 var(--datos); letter-spacing: 1.5px; color: var(--gris); }
+  .barra-cupo { flex: 0 1 220px; text-align: right; }
+  .barra-cupo p { margin: 0 0 6px; font: 400 22px/1 var(--datos); letter-spacing: 1px; }
+  .barra-cupo p b { color: var(--celeste); font-weight: 400; }
+  .medidor { height: 10px; background: var(--carbon-2); border: 1px solid var(--linea); border-radius: 2px; overflow: hidden; }
+  .medidor i { display: block; height: 100%; background: var(--rojo); }
+  .venta-estado { margin: 6px 0 0; font-size: 14px; color: var(--gris); }
+
+  .cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+  .cifra { background: var(--carbon-2); border: 1px solid var(--linea); border-radius: 4px; padding: 8px 10px 6px; }
+  .cifra b { display: block; font: 400 30px/1.05 var(--datos); letter-spacing: 1px; }
+  .cifra span { display: block; font-size: 14px; line-height: 1.25; color: var(--gris); }
+  .cifra.cobrado b { color: var(--celeste); }
+  .cifra.revisar b { color: var(--duda); }
+  @media (min-width: 600px) { .cifras { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .refresco { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 15px; color: var(--gris); }
+
+  /* Compras */
+  .seccion { margin: 22px 0 0; font: 400 30px/1 var(--datos); letter-spacing: 1.5px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .filtros button { min-height: 44px; padding: 6px 14px; background: var(--carbon); color: var(--blanco); border: 2px solid var(--linea); border-radius: 4px; font: 400 20px/1 var(--datos); letter-spacing: 1px; }
+  .filtros button[aria-pressed="true"] { background: var(--blanco); border-color: var(--blanco); color: var(--negro); }
+  .lista { list-style: none; margin: 6px 0 0; padding: 0; }
+  .lista li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+  .quien { font: 400 22px/1.15 var(--datos); letter-spacing: 1px; overflow-wrap: anywhere; }
+  .quien.sin-nombre { color: var(--gris); }
+  .detalle { grid-column: 1; font-size: 15px; color: var(--gris); }
+  .monto { text-align: right; font: 400 22px/1.15 var(--datos); letter-spacing: 1px; }
+  .estado { grid-column: 2; text-align: right; font-size: 15px; white-space: nowrap; }
+  .estado.pagada { color: var(--celeste); }
+  .estado.revisar { color: var(--duda); }
+  .estado.anulada { color: var(--gris); }
+  li.anulada .quien, li.anulada .monto { text-decoration: line-through; color: var(--gris); }
+  .vacio { margin: 16px 0 0; color: var(--gris); }
+  .cargando { margin-top: 40px; text-align: center; color: var(--gris); font: 400 26px/1 var(--datos); letter-spacing: 2px; }
+  .nota { margin: 24px 0 0; font-size: 14px; color: var(--gris); }
+</style>
+</head>
+<body>
+<header class="barra">
+  <div class="barra-in">
+    <img src="assets/logo.png" alt="">
+    <div class="barra-texto">
+      <p class="barra-titulo">VENTAS</p>
+      <p class="barra-show" id="barra-show">Prohibido Estacionar</p>
+    </div>
+    <button type="button" class="btn-chico" id="salir" hidden>Salir</button>
+  </div>
+</header>
+<main id="app"></main>
+
+<script>
+(function () {
+  'use strict';
+  var API = (window.PE_CONFIG && window.PE_CONFIG.API_URL) || '';
+  var app = document.getElementById('app');
+  var botonSalir = document.getElementById('salir');
+  var clave = leerClave();
+  var datos = null;
+  var filtro = 'todas';
+  var cargandoAhora = false;
+  var temporizador = null;
+
+  function leerClave() { try { return localStorage.getItem('pe_revision_clave') || ''; } catch (e) { return ''; } }
+  function guardarClave(v) { try { if (v) localStorage.setItem('pe_revision_clave', v); else localStorage.removeItem('pe_revision_clave'); } catch (e) { /* sin almacenamiento: pide la clave cada vez */ } }
+
+  function esc(v) {
+    return String(v === undefined || v === null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function pesos(n) { return '$' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+
+  function pedir() {
+    if (!API) return Promise.reject(new Error('La página no está conectada al sistema.'));
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'revision', pin: clave }) })
+      .then(function (r) { return r.json(); }, function () {
+        var e = new Error('Sin conexión con el sistema. Revisá la señal y probá de nuevo.'); e.red = true; throw e;
+      })
+      .then(function (d) {
+        if (!d || !d.ok) {
+          var e = new Error((d && d.error) || 'El sistema no respondió bien.');
+          e.clave = /[Cc]lave|intentos/.test(e.message);
+          throw e;
+        }
+        return d;
+      });
+  }
+
+  /* ---------- Clave ---------- */
+  function pintarClave(mensaje) {
+    parar();
+    botonSalir.hidden = true;
+    document.getElementById('barra-show').textContent = 'Prohibido Estacionar';
+    app.innerHTML =
+      '<form class="pin" id="form-clave" novalidate>' +
+        '<h1>Cómo va la venta</h1>' +
+        '<p>Ingresá la clave que te pasó la banda. Desde acá se ve todo, pero no se cambia nada.</p>' +
+        '<label for="clave">Clave</label>' +
+        '<input class="campo" id="clave" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>' +
+        '<button class="boton" type="submit" id="entrar">Entrar</button>' +
+        (mensaje ? '<p class="error" role="alert">' + esc(mensaje) + '</p>' : '') +
+      '</form>';
+    var campo = document.getElementById('clave');
+    campo.focus();
+    document.getElementById('form-clave').onsubmit = function (ev) {
+      ev.preventDefault();
+      var valor = campo.value.trim();
+      if (!valor) { campo.focus(); return; }
+      var boton = document.getElementById('entrar');
+      boton.disabled = true; boton.textContent = 'Entrando';
+      clave = valor;
+      pedir().then(function (d) {
+        guardarClave(clave);
+        datos = d;
+        pintarPrincipal();
+        programar();
+      }).catch(function (err) {
+        clave = '';
+        pintarClave(err.message);
+      });
+    };
+  }
+
+  botonSalir.onclick = function () {
+    clave = ''; guardarClave(''); datos = null; filtro = 'todas';
+    pintarClave('');
+  };
+
+  /* ---------- Principal ---------- */
+  function pintarPrincipal(aviso) {
+    botonSalir.hidden = false;
+    var s = datos.show || {};
+    var r = datos.resumen || {};
+    document.getElementById('barra-show').textContent = [s.titulo, s.lugar].filter(Boolean).join(' · ');
+    var cupo = Number(r.cupo) || 0;
+    var ocupadas = Number(r.ocupadas) || 0;
+    var lleno = cupo ? Math.min(100, Math.round(ocupadas * 100 / cupo)) : 0;
+    var estados = { abierta: 'Venta online abierta', agotada: 'Agotadas', cerrada: 'Venta online cerrada' };
+
+    app.innerHTML =
+      '<section class="portada" aria-label="Resumen">' +
+        '<div class="vendidas"><b>' + (Number(r.vendidas) || 0) + '</b><span>entradas vendidas</span></div>' +
+        '<div class="barra-cupo">' +
+          '<p><b>' + (Number(r.quedan) || 0) + '</b> lugares libres de ' + cupo + '</p>' +
+          '<div class="medidor" role="img" aria-label="' + lleno + '% del cupo ocupado"><i style="width:' + lleno + '%"></i></div>' +
+          '<p class="venta-estado">' + esc(estados[r.venta] || '') + '</p>' +
+        '</div>' +
+      '</section>' +
+      '<div class="cifras">' +
+        cifra('cobrado', pesos(r.cobradoTransferencia), 'cobrado por transferencia') +
+        cifra('cobrado', pesos(r.cobradoMP), 'cobrado por Mercado Pago') +
+        cifra('cobrado', pesos(r.cobradoPuerta), 'en la puerta (' + plural(Number(r.vendidasPuerta) || 0, 'entrada', 'entradas') + ')') +
+        cifra(r.porRevisar ? 'revisar' : '', String(Number(r.porRevisar) || 0), 'transferencias por revisar') +
+        cifra('', String(Number(r.ingresaron) || 0), 'ya entraron al show') +
+        cifra('', pesos((Number(r.cobradoTransferencia) || 0) + (Number(r.cobradoMP) || 0) + (Number(r.cobradoPuerta) || 0)), 'total cobrado') +
+      '</div>' +
+      '<div class="refresco">' +
+        '<span id="hora" aria-live="polite">' + (aviso ? esc(aviso) : 'Actualizado a las ' + esc(String(datos.actualizado || '').slice(11, 16))) + '</span>' +
+        '<button type="button" class="btn-chico" id="actualizar">Actualizar</button>' +
+      '</div>' +
+      '<h2 class="seccion">Compras</h2>' +
+      '<div class="filtros" role="group" aria-label="Qué compras ver">' +
+        botonFiltro('todas', 'Todas') + botonFiltro('pagada', 'Pagadas') + botonFiltro('revisar', 'Por revisar') + botonFiltro('puerta', 'En la puerta') +
+      '</div>' +
+      '<ul class="lista" id="lista"></ul>' +
+      '<p class="nota">Las transferencias por revisar las confirma la banda. Esta página se actualiza sola cada minuto.</p>';
+
+    pintarLista();
+    document.getElementById('actualizar').onclick = function () { actualizar(true); };
+    Array.prototype.forEach.call(app.querySelectorAll('[data-filtro]'), function (b) {
+      b.onclick = function () {
+        filtro = b.getAttribute('data-filtro');
+        Array.prototype.forEach.call(app.querySelectorAll('[data-filtro]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        pintarLista();
+      };
+    });
+  }
+
+  function cifra(clase, valor, texto) {
+    return '<div class="cifra ' + clase + '"><b>' + esc(valor) + '</b><span>' + esc(texto) + '</span></div>';
+  }
+  function botonFiltro(id, texto) {
+    return '<button type="button" data-filtro="' + id + '" aria-pressed="' + (filtro === id) + '">' + texto + '</button>';
+  }
+
+  function pintarLista() {
+    var lista = document.getElementById('lista');
+    if (!lista) return;
+    var compras = (datos.compras || []).filter(function (c) {
+      if (filtro === 'todas') return true;
+      if (filtro === 'puerta') return /^Puerta/.test(c.medio) && c.estado !== 'anulada';
+      return c.estado === filtro;
+    });
+    if (!compras.length) {
+      var vacios = { todas: 'Todavía no hay compras.', pagada: 'Todavía no hay compras pagadas.', revisar: 'No hay transferencias por revisar.', puerta: 'Todavía no se vendió nada en la puerta.' };
+      lista.innerHTML = '<li class="vacio">' + vacios[filtro] + '</li>';
+      return;
+    }
+    var nombresEstado = { pagada: 'Pagada', revisar: 'Por revisar', anulada: 'Anulada' };
+    lista.innerHTML = compras.map(function (c) {
+      var nombre = c.nombre || 'Venta en la puerta';
+      return '<li class="' + c.estado + '">' +
+        '<span class="quien' + (c.nombre ? '' : ' sin-nombre') + '">' + esc(nombre) + '</span>' +
+        '<span class="monto">' + pesos(c.monto) + '</span>' +
+        '<span class="detalle">' + esc(plural(c.cantidad, 'entrada', 'entradas') + ' · ' + c.medio + ' · ' + c.dia + ' ' + c.hora) + '</span>' +
+        '<span class="estado ' + c.estado + '">' + nombresEstado[c.estado] + '</span>' +
+      '</li>';
+    }).join('');
+  }
+
+  function actualizar(aMano) {
+    if (cargandoAhora || !clave) return;
+    cargandoAhora = true;
+    var boton = document.getElementById('actualizar');
+    if (boton) { boton.disabled = true; boton.textContent = 'Actualizando'; }
+    pedir().then(function (d) {
+      datos = d;
+      pintarPrincipal();
+    }).catch(function (err) {
+      if (err.clave) { clave = ''; guardarClave(''); pintarClave(err.message); return; }
+      if (datos) pintarPrincipal(aMano ? err.message : 'No se pudo actualizar. Se reintenta en un minuto.');
+      else pintarError(err.message);
+    }).then(function () { cargandoAhora = false; });
+  }
+
+  function pintarError(mensaje) {
+    botonSalir.hidden = false;
+    app.innerHTML = '<p class="error" role="alert">' + esc(mensaje) + '</p>' +
+      '<button class="boton" type="button" id="reintentar">Probar de nuevo</button>';
+    document.getElementById('reintentar').onclick = function () { app.innerHTML = '<p class="cargando">Cargando</p>'; actualizar(true); };
+  }
+
+  function programar() {
+    parar();
+    temporizador = setInterval(function () { if (!document.hidden) actualizar(false); }, 60000);
+  }
+  function parar() { if (temporizador) { clearInterval(temporizador); temporizador = null; } }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && datos && clave) actualizar(false); });
+
+  /* ---------- Arranque ---------- */
+  if (clave) {
+    app.innerHTML = '<p class="cargando">Cargando</p>';
+    pedir().then(function (d) { datos = d; pintarPrincipal(); programar(); })
+      .catch(function (err) {
+        if (err.clave) { clave = ''; guardarClave(''); pintarClave(err.message); }
+        else pintarError(err.message);
+      });
+  } else {
+    pintarClave('');
+  }
+})();
+</script>
+</body>
+</html>
