@@ -436,6 +436,42 @@
   var datos = null;
   var estadoForm = { cantidad: 1, medio: 'transferencia', archivo: null };
 
+  // Contador de visitas propio: un código al azar guardado en el celular (sin datos personales),
+  // de dónde vino (Instagram, Facebook o el ?o= del link) y si es celular o compu.
+  function visitante() {
+    try {
+      var v = localStorage.getItem('pe_visitante');
+      if (!v) {
+        v = '';
+        var letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        for (var i = 0; i < 14; i++) v += letras.charAt(Math.floor(Math.random() * letras.length));
+        localStorage.setItem('pe_visitante', v);
+      }
+      return v;
+    } catch (e) { return ''; }
+  }
+  function origenVisita() {
+    var o = new URLSearchParams(location.search).get('o') || new URLSearchParams(location.search).get('utm_source');
+    if (o) return o.slice(0, 30);
+    var ua = navigator.userAgent || '';
+    if (/Instagram/i.test(ua)) return 'instagram';
+    if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'facebook';
+    try {
+      var h = document.referrer ? new URL(document.referrer).hostname : '';
+      if (h && h !== location.hostname) return h.slice(0, 60);
+    } catch (e) { /* sin referencia */ }
+    return 'directo';
+  }
+  function marcar(evento) {
+    if (DEMO) return;
+    var v = visitante();
+    if (!v) return;
+    var qs = 'action=visita&e=' + evento + '&v=' + v + '&o=' + encodeURIComponent(origenVisita()) +
+      '&d=' + (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'celular' : 'compu');
+    try { fetch(API + '?' + qs, { keepalive: true }).catch(function () {}); } catch (e) { /* no importa si falla */ }
+  }
+  var visitaMarcada = false;
+
   function cargarShow() {
     conBarra(false);
     vistaCargando('Cargando el show');
@@ -447,6 +483,7 @@
         return;
       }
       pintarShow();
+      if (!visitaMarcada) { visitaMarcada = true; marcar('visita'); }
     }).catch(function (err) {
       vistaError(err.message === 'Failed to fetch' ? 'Revisá tu conexión a internet.' : err.message, cargarShow);
     });
@@ -693,6 +730,7 @@
       document.getElementById('transf-datos').hidden = false;
       refrescar();
       if (!abrirCartel) return;
+      marcar('alias');
       if (modal && typeof modal.showModal === 'function') {
         document.getElementById('modal-alias-texto').textContent = alias;
         document.getElementById('modal-monto').textContent = pesos(s.precio_transferencia * estadoForm.cantidad);
@@ -822,7 +860,7 @@
 
       paso.then(enviar).then(function (r) {
         try { localStorage.removeItem('pe_borrador'); } catch (e) { /* sin almacenamiento */ }
-        if (r.medio === 'mp') { location.href = r.pagar; return; }
+        if (r.medio === 'mp') { marcar('pago'); location.href = r.pagar; return; }
         pintarResultadoTransferencia(r);
       }).catch(function (err) {
         boton.disabled = false;
