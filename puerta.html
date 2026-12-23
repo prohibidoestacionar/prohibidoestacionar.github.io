@@ -481,14 +481,15 @@
 
   function datosPersona(e) {
     if (!e) return '';
-    return '<p class="res-numero">' + esc(nro(e.numero)) + '</p><p class="res-nombre">' + esc(e.nombre) + '</p>';
+    return '<p class="res-numero">' + esc(nro(e.numero)) + '</p><p class="res-nombre">' + esc(e.nombre) + '</p>' +
+      (e.invitado ? '<p class="res-detalle"><b>Invitado de ' + esc(e.invitado) + '</b></p>' : '');
   }
 
   function mostrarResultado(d) {
     var e = d.entrada;
     if (d.resultado === 'valida') {
       vibrar(150); pitido(1320, 140);
-      var compra = e && e.compra > 1 ? '<p class="res-detalle">Compra de ' + e.compra + ' entradas · ya entraron ' + e.entraron + '</p>' : '';
+      var compra = e && e.compra > 1 ? '<p class="res-detalle">' + (e.invitado ? 'Invitación' : 'Compra') + ' de ' + e.compra + ' entradas · ya entraron ' + e.entraron + '</p>' : '';
       mostrar('ok', '<div class="res-cuerpo">' + ICONOS.ok + '<p class="res-titulo" id="res-titulo">Pasa</p>' + datosPersona(e) + compra +
         (d.aviso ? '<p class="res-detalle"><b>' + esc(d.aviso) + '</b></p>' : '') + '</div>' +
         '<div class="res-botones"><button type="button" class="res-cerrar" data-cerrar data-foco>Escanear otra</button></div>');
