@@ -128,6 +128,7 @@
   .invitado-acciones button:disabled { opacity: .5; cursor: default; }
   .mail-inv { grid-column: 1 / -1; font-size: 15px; color: var(--gris); overflow-wrap: anywhere; }
   .cifra.invitados b { color: var(--blanco); }
+  .ayuda-visitas { margin: 8px 0 0; font-size: 15px; color: var(--gris); }
 </style>
 </head>
 <body>
@@ -253,6 +254,14 @@
       cifra('invitados', String(Number(r.invitados) || 0), 'invitados') +
       cifra('', String(Number(r.ingresaron) || 0), 'ya entraron al show') +
       cifra('', pesos((Number(r.cobradoTransferencia) || 0) + (Number(r.cobradoMP) || 0) + (Number(r.cobradoPuerta) || 0)), 'total cobrado');
+    var vis = r.visitas || { personas: 0, hoy: 0, alias: 0, origenes: [] };
+    document.getElementById('visitas').innerHTML =
+      cifra('', String(vis.personas || 0), 'personas entraron a la página') +
+      cifra('', String(vis.hoy || 0), 'entraron hoy') +
+      cifra('', String(vis.alias || 0), 'vieron el alias para transferir');
+    document.getElementById('origenes').textContent = vis.origenes && vis.origenes.length
+      ? 'De dónde vienen: ' + vis.origenes.map(function (o) { return (o.origen === 'Directo' ? 'directo o WhatsApp' : o.origen) + ' ' + o.personas; }).join(' · ')
+      : '';
     document.getElementById('hora').textContent = aviso || ('Actualizado a las ' + String(datos.actualizado || '').slice(11, 16));
     var boton = document.getElementById('actualizar');
     boton.disabled = false; boton.textContent = 'Actualizar';
@@ -267,6 +276,9 @@
     app.innerHTML =
       '<section class="portada" id="portada" aria-label="Resumen"></section>' +
       '<div class="cifras" id="cifras"></div>' +
+      '<h2 class="seccion">Visitas a la página</h2>' +
+      '<div class="cifras" id="visitas"></div>' +
+      '<p class="ayuda-visitas" id="origenes"></p>' +
       '<div class="refresco">' +
         '<span id="hora" aria-live="polite"></span>' +
         '<button type="button" class="btn-chico" id="actualizar">Actualizar</button>' +
