@@ -8,7 +8,9 @@
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Prohibido Estacionar · Entradas">
 <meta property="og:description" content="Comprá tu entrada anticipada.">
-<meta property="og:image" content="assets/baterista.jpg">
+<meta property="og:image" content="https://prohibidoestacionar.github.io/assets/flyer-prohibido.jpg">
+<meta property="og:image:width" content="1080">
+<meta property="og:image:height" content="1350">
 <link rel="icon" href="assets/favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -86,6 +88,27 @@
     writing-mode: vertical-rl; font-size: 12px; letter-spacing: 2px; color: rgba(240,238,235,.75);
   }
   .portada-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 16px 8px; min-height: 640px; }
+
+  /* Portada con los flyers del show (campo flyer_url) */
+  .portada-flyers { max-width: 600px; margin: 0 auto; padding: 16px 0 4px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .portada-flyers .cinta { position: relative; z-index: 2; margin: 0 0 14px; }
+  .flyers { display: grid; grid-auto-flow: column; grid-auto-columns: 84%; gap: 12px; width: 100%; padding: 0 8%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .flyers::-webkit-scrollbar { display: none; }
+  .flyers.uno { grid-auto-columns: 100%; padding: 0 16px; }
+  .flyer { margin: 0; scroll-snap-align: center; }
+  .flyer a { display: block; border-radius: 4px; overflow: hidden; box-shadow: 0 14px 30px rgba(0,0,0,.8); }
+  .flyer img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: #111; }
+  .flyers-puntos { display: flex; justify-content: center; margin-top: 4px; }
+  .flyers-puntos button { min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; display: grid; place-items: center; cursor: pointer; }
+  .flyers-puntos button span { width: 10px; height: 10px; border-radius: 5px; background: var(--gris); transition: width .2s; }
+  .flyers-puntos button[aria-current="true"] span { width: 26px; background: var(--rojo-vivo); }
+  .portada-flyers .dato-fecha { margin-top: 10px; }
+  @media (min-width: 600px) {
+    .flyers { grid-auto-columns: calc(50% - 6px); padding: 0 16px; overflow: visible; }
+    .flyers.uno { grid-auto-columns: 100%; }
+    .flyers-puntos { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .flyers-puntos button span { transition: none; } }
 
   /* Cinta de papel pegada, como en el flyer */
   .cinta {
@@ -409,12 +432,11 @@
     var tituloHTML = partes.length === 2 ? esc(partes[0]) + '<br>' + esc(partes[1]) : esc(banda.toUpperCase());
     var otrasBandas = s.bandas && s.bandas.trim().toLowerCase() !== banda.toLowerCase() ? s.bandas : '';
     var cinta = datos.venta === 'abierta' ? 'Entradas anticipadas' : datos.venta === 'agotada' ? 'Anticipadas agotadas' : 'Venta online cerrada';
-    var fotoHTML = s.flyer_url
-      ? '<img class="portada-foto" src="' + esc(s.flyer_url) + '" alt="Flyer del show">'
-      : '<img class="portada-foto" src="assets/baterista.jpg" alt="El baterista de Prohibido Estacionar tocando en vivo con pañuelo rojo y anteojos negros">' +
+    var flyers = listaFlyers(s.flyer_url);
+    var fotoHTML = '<img class="portada-foto" src="assets/baterista.jpg" alt="El baterista de Prohibido Estacionar tocando en vivo con pañuelo rojo y anteojos negros">' +
         '<p class="credito">FOTO: @JUANJOMARTINEZ</p>';
 
-    var html =
+    var html = flyers.length ? portadaFlyersHTML(s, flyers, cinta, banda, otrasBandas) :
       '<section class="portada" aria-labelledby="t-show">' + fotoHTML +
         '<div class="portada-in">' +
           '<div class="cinta"><p>' + esc(cinta) + '</p></div>' +
@@ -437,7 +459,60 @@
     html += dondeHTML() + infoHTML() + '</div>';
     pintarPie();
     app.innerHTML = html;
+    if (flyers.length > 1) conectarFlyers();
     if (datos.venta === 'abierta') conectarFormulario();
+  }
+
+  // flyer_url admite uno o varios flyers separados por ";", cada uno con su descripción opcional después de "|".
+  function listaFlyers(valor) {
+    return String(valor || '').split(';').map(function (parte) {
+      var p = parte.split('|');
+      return { url: p[0].trim(), alt: (p[1] || '').trim() };
+    }).filter(function (f) { return /^(https:\/\/|assets\/)/.test(f.url); });
+  }
+
+  function portadaFlyersHTML(s, flyers, cinta, banda, otrasBandas) {
+    var datosShow = fechaLarga(s.fecha) + (s.hora ? ', ' + horaFlyer(s.hora) : '') + ', ' + (s.lugar || '') + '.' +
+      ' Anticipada ' + pesos(s.precio_transferencia) + (s.precio_puerta ? ', en puerta ' + pesos(s.precio_puerta) : '') + '.';
+    var figuras = flyers.map(function (f, i) {
+      var alt = (f.alt || 'Flyer ' + (i + 1) + ' del show') + '. ' + datosShow;
+      return '<figure class="flyer" id="flyer-' + i + '"><a href="' + esc(f.url) + '" target="_blank" rel="noopener" aria-label="Ver el flyer ' + (i + 1) + ' en grande">' +
+        '<img src="' + esc(f.url) + '" alt="' + esc(alt) + '" width="1080" height="1350"' + (i ? ' loading="lazy"' : '') + '></a></figure>';
+    }).join('');
+    var puntos = flyers.length > 1 ? '<div class="flyers-puntos" role="group" aria-label="Elegir flyer">' + flyers.map(function (f, i) {
+      return '<button type="button" data-flyer="' + i + '" aria-label="Flyer ' + (i + 1) + ' de ' + flyers.length + '"' + (i ? '' : ' aria-current="true"') + '><span></span></button>';
+    }).join('') + '</div>' : '';
+    return '<section class="portada-flyers" aria-labelledby="t-show">' +
+      '<h1 class="sr-only" id="t-show">' + esc(banda) + (otrasBandas ? ' · ' + esc(otrasBandas) : '') + '</h1>' +
+      '<div class="cinta"><p>' + esc(cinta) + '</p></div>' +
+      '<div class="flyers' + (flyers.length > 1 ? '' : ' uno') + '" id="flyers">' + figuras + '</div>' + puntos +
+      '<p class="dato-fecha">' + esc(fechaLarga(s.fecha).toUpperCase()) + (s.hora ? ' · ' + esc(horaFlyer(s.hora)) : '') + '</p>' +
+      '<p class="dato-lugar">' + esc(String(s.lugar || '').toUpperCase()) + '</p>' +
+      '<p class="recuadro">ANTICIPADA ' + esc(pesos(s.precio_transferencia)) + '</p>' +
+    '</section>';
+  }
+
+  function conectarFlyers() {
+    var tira = document.getElementById('flyers');
+    var botones = Array.prototype.slice.call(document.querySelectorAll('[data-flyer]'));
+    if (!tira || !botones.length) return;
+    var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    botones.forEach(function (b) {
+      b.onclick = function () {
+        var fig = document.getElementById('flyer-' + b.getAttribute('data-flyer'));
+        tira.scrollTo({ left: fig.offsetLeft - (tira.clientWidth - fig.clientWidth) / 2, behavior: quieto ? 'auto' : 'smooth' });
+      };
+    });
+    var marcar = function () {
+      var centro = tira.scrollLeft + tira.clientWidth / 2, mejor = 0, dist = Infinity;
+      botones.forEach(function (b, i) {
+        var fig = document.getElementById('flyer-' + i);
+        var d = Math.abs(fig.offsetLeft + fig.clientWidth / 2 - centro);
+        if (d < dist) { dist = d; mejor = i; }
+      });
+      botones.forEach(function (b, i) { if (i === mejor) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    };
+    tira.addEventListener('scroll', function () { window.requestAnimationFrame(marcar); }, { passive: true });
   }
 
   function formularioHTML() {
@@ -768,7 +843,7 @@
       id: 'DEMO', titulo: 'Prohibido Estacionar en Mole', fecha: '2027-01-02', hora: '21:00', lugar: 'Mole Club',
       direccion: 'Gascón 3156, Mar del Plata', mapa_url: 'https://www.google.com/maps/search/?api=1&query=Mole+Club+Gasc%C3%B3n+3156+Mar+del+Plata',
       lugar_logo: 'https://www.moleclub.com.ar/mole-club.jpeg', lugar_link: 'https://www.instagram.com/moleclub_/', bandas: 'Invitados: Twingo Fun', reservas: 'Escribile a Mole Club por Instagram: @moleclub_', precio_transferencia: 8000, precio_mp: 8800,
-      precio_puerta: 0, cierre_online: '2027-01-02 18:00', flyer_url: '', notas: ''
+      precio_puerta: 12000, cierre_online: '2027-01-02 18:00', flyer_url: 'assets/flyer-prohibido.jpg|Flyer con la foto de Prohibido Estacionar;assets/flyer-twingo.jpg|Flyer con la foto de Twingo Fun', notas: ''
     },
     venta: 'abierta', quedan: null, maxCompra: 10,
     transferencia: { alias: 'pr.estacionar', titular: 'Agustín Oscar Crespi', cvu: '' },
